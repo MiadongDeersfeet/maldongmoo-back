@@ -36,6 +36,14 @@ dependencies {
 
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
 
+    // OCI Autonomous DB wallet (cwallet.sso) — version aligned with ojdbc11 (23.7.0.25.01).
+    // osdt_* artifacts are not published at 23.7.x on Maven Central; use latest 21.x pair.
+    def oracleSecurityVersion = '23.7.0.25.01'
+    def oracleOsdtVersion = '21.21.0.0'
+    implementation "com.oracle.database.security:oraclepki:${oracleSecurityVersion}"
+    implementation "com.oracle.database.security:osdt_core:${oracleOsdtVersion}"
+    implementation "com.oracle.database.security:osdt_cert:${oracleOsdtVersion}"
+
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 

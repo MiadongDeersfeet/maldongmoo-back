@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.chat.mapper.ChatMapper">
+
+    <resultMap id="roomChatResultMap" type="com.maldongmu.api.chat.domain.RoomChat">
+        <id property="chatId" column="CHAT_ID"/>
+        <result property="roomId" column="ROOM_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="chatContent" column="CHAT_CONTENT"/>
+        <result property="editCount" column="EDIT_COUNT"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findMessagesByRoomId" resultType="com.maldongmu.api.chat.dto.ChatMessageResponse">
+        SELECT c.CHAT_ID AS messageId,
+               c.ROOM_ID AS roomId,
+               c.MEMBER_ID AS memberId,
+               m.MEMBER_NAME AS memberName,
+               m.PROFILE_IMAGE_URL AS profileImageUrl,
+               DBMS_LOB.SUBSTR(c.CHAT_CONTENT, 300, 1) AS messageText,
+               c.CREATED_AT AS createdAt,
+               CASE
+                   WHEN c.STATUS = 'N' OR c.DELETED_AT IS NOT NULL THEN 'Y'
+                   ELSE 'N'
+               END AS isDeleted
+          FROM TB_ROOM_CHAT c
+         INNER JOIN TB_MEMBER m
+            ON c.MEMBER_ID = m.MEMBER_ID
+         WHERE c.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND c.STATUS = 'Y'
+           AND c.DELETED_AT IS NULL
+           AND m.STATUS = 'Y'
+           AND m.DELETED_AT IS NULL
+         ORDER BY c.CREATED_AT ASC
+    </select>
+
+    <select id="findMessageById" resultType="com.maldongmu.api.chat.dto.ChatMessageResponse">
+        SELECT c.CHAT_ID AS messageId,
+               c.ROOM_ID AS roomId,
+               c.MEMBER_ID AS memberId,
+               m.MEMBER_NAME AS memberName,
+               m.PROFILE_IMAGE_URL AS profileImageUrl,
+               DBMS_LOB.SUBSTR(c.CHAT_CONTENT, 300, 1) AS messageText,
+               c.CREATED_AT AS createdAt,
+               CASE
+                   WHEN c.STATUS = 'N' OR c.DELETED_AT IS NOT NULL THEN 'Y'
+                   ELSE 'N'
+               END AS isDeleted
+          FROM TB_ROOM_CHAT c
+         INNER JOIN TB_MEMBER m
+            ON c.MEMBER_ID = m.MEMBER_ID
+         WHERE c.CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND m.STATUS = 'Y'
+           AND m.DELETED_AT IS NULL
+    </select>
+
+    <insert id="insertMessage"
+            useGeneratedKeys="true"
+            keyProperty="chatId"
+            keyColumn="CHAT_ID">
+        INSERT INTO TB_ROOM_CHAT (
+            ROOM_ID,
+            MEMBER_ID,
+            CHAT_CONTENT
+        ) VALUES (
+            #{roomId, jdbcType=NUMERIC},
+            #{memberId, jdbcType=NUMERIC},
+            #{chatContent, jdbcType=CLOB}
+        )
+    </insert>
+
+</mapper>

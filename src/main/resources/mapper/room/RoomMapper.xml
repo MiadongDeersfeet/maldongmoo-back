@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.room.mapper.RoomMapper">
+
+    <resultMap id="roomResultMap" type="com.maldongmu.api.room.domain.Room">
+        <id property="roomId" column="ROOM_ID"/>
+        <result property="roomName" column="ROOM_NAME"/>
+        <result property="leaderId" column="LEADER_ID"/>
+        <result property="memberLimit" column="MEMBER_LIMIT"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findById" resultMap="roomResultMap">
+        SELECT ROOM_ID,
+               ROOM_NAME,
+               LEADER_ID,
+               MEMBER_LIMIT,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM
+         WHERE ROOM_ID = #{roomId}
+    </select>
+
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="roomId"
+            keyColumn="ROOM_ID">
+        INSERT INTO TB_ROOM (
+            ROOM_NAME,
+            LEADER_ID,
+            MEMBER_LIMIT
+        ) VALUES (
+            #{roomName},
+            #{leaderId},
+            #{memberLimit, jdbcType=NUMERIC}
+        )
+    </insert>
+
+    <select id="findMyActiveRooms" resultType="com.maldongmu.api.room.dto.MyRoomResponse">
+        SELECT r.ROOM_ID AS roomId,
+               r.ROOM_NAME AS roomName,
+               r.LEADER_ID AS leaderId,
+               r.MEMBER_LIMIT AS memberLimit,
+               (
+                   SELECT COUNT(*)
+                     FROM TB_ROOM_MEMBER rm_count
+                    WHERE rm_count.ROOM_ID = r.ROOM_ID
+                      AND rm_count.STATUS = 'Y'
+                      AND rm_count.DELETED_AT IS NULL
+               ) AS memberCount,
+               rm.ROOM_ROLE AS myRole,
+               rm.JOINED_AT AS joinedAt,
+               CASE
+                   WHEN rm.ROOM_ROLE IN ('LEADER', 'SUB_LEADER') THEN ri.INVITE_CODE
+                   ELSE NULL
+               END AS inviteCode
+          FROM TB_ROOM_MEMBER rm
+          JOIN TB_ROOM r
+            ON r.ROOM_ID = rm.ROOM_ID
+          LEFT JOIN TB_ROOM_INVITE ri
+            ON ri.ROOM_ID = r.ROOM_ID
+           AND ri.STATUS = 'Y'
+           AND ri.DELETED_AT IS NULL
+         WHERE rm.MEMBER_ID = #{memberId}
+           AND rm.STATUS = 'Y'
+           AND rm.DELETED_AT IS NULL
+           AND r.STATUS = 'Y'
+           AND r.DELETED_AT IS NULL
+         ORDER BY rm.JOINED_AT DESC
+    </select>
+
+    <select id="findActiveRoomDetailForMember" resultType="com.maldongmu.api.room.dto.RoomDetailResponse">
+        SELECT r.ROOM_ID AS roomId,
+               r.ROOM_NAME AS roomName,
+               r.LEADER_ID AS leaderId,
+               r.MEMBER_LIMIT AS memberLimit,
+               (
+                   SELECT COUNT(*)
+                     FROM TB_ROOM_MEMBER rm_count
+                    WHERE rm_count.ROOM_ID = r.ROOM_ID
+                      AND rm_count.STATUS = 'Y'
+                      AND rm_count.DELETED_AT IS NULL
+               ) AS memberCount,
+               rm.ROOM_ROLE AS myRole,
+               CASE
+                   WHEN rm.ROOM_ROLE IN ('LEADER', 'SUB_LEADER') THEN ri.INVITE_CODE
+                   ELSE NULL
+               END AS inviteCode,
+               r.CREATED_AT AS createdAt
+          FROM TB_ROOM r
+          JOIN TB_ROOM_MEMBER rm
+            ON rm.ROOM_ID = r.ROOM_ID
+          LEFT JOIN TB_ROOM_INVITE ri
+            ON ri.ROOM_ID = r.ROOM_ID
+           AND ri.STATUS = 'Y'
+           AND ri.DELETED_AT IS NULL
+         WHERE r.ROOM_ID = #{roomId}
+           AND r.STATUS = 'Y'
+           AND r.DELETED_AT IS NULL
+           AND rm.MEMBER_ID = #{memberId}
+           AND rm.STATUS = 'Y'
+           AND rm.DELETED_AT IS NULL
+    </select>
+
+    <update id="deactivateRoom">
+        UPDATE TB_ROOM
+           SET STATUS = 'N',
+               UPDATED_AT = SYSDATE
+         WHERE ROOM_ID = #{roomId}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </update>
+
+</mapper>

@@ -1,0 +1,24 @@
+spring:
+  session:
+    store-type: none
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  frontend:
+    success-redirect-url: http://localhost:5173/home
+    failure-redirect-url: http://localhost:5173/login
+  upload:
+    voice-dir: ./uploads/voices
+    voice-url-prefix: /uploads/voice
+    max-voice-file-size: 20MB
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

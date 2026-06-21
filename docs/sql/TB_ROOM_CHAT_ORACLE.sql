@@ -1,0 +1,11 @@
+-- Reference only: TB_ROOM_CHAT / TB_ROOM_CHAT_REACTION already exist in Oracle.
+-- Do NOT run CREATE TABLE / CREATE SEQUENCE / DROP / ALTER against production or local DB.
+--
+-- Verified against local Oracle (2026-06-21) via ChatSchemaOracleIntrospectionTest.
+-- Authoritative application spec: docs/DB_SPEC.md §8–§9.
+--
+-- TB_ROOM_CHAT uses Oracle Identity on CHAT_ID (internal ISEQ$$ sequence).
+-- Named user sequence (SEQ_ROOM_CHAT) does NOT exist.
+--
+-- TB_ROOM_CHAT_REACTION uses Oracle Identity on CHAT_REACTION_ID.
+-- Named user sequence does NOT exist.

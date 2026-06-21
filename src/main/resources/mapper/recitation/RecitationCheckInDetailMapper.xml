@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.recitation.mapper.RecitationCheckInDetailMapper">
+
+    <select id="findActiveDetailsByCheckInId" resultType="com.maldongmu.api.recitation.dto.CheckInDetailResponse">
+        SELECT CHECK_IN_DETAIL_ID AS checkInDetailId,
+               CERT_TYPE AS certType,
+               VOICE_FILE_URL AS voiceFileUrl,
+               COUNTER_COUNT AS counterCount,
+               CREATED_AT AS createdAt
+          FROM TB_RECITATION_CHECK_IN_DETAIL
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+         ORDER BY CREATED_AT ASC
+    </select>
+
+    <insert id="insertCounterDetail"
+            useGeneratedKeys="true"
+            keyProperty="checkInDetailId"
+            keyColumn="CHECK_IN_DETAIL_ID">
+        INSERT INTO TB_RECITATION_CHECK_IN_DETAIL (
+            CHECK_IN_ID,
+            CERT_TYPE,
+            VOICE_FILE_URL,
+            COUNTER_COUNT,
+            STATUS
+        ) VALUES (
+            #{checkInId, jdbcType=NUMERIC},
+            'COUNTER',
+            #{voiceFileUrl, jdbcType=VARCHAR},
+            #{counterCount, jdbcType=NUMERIC},
+            'Y'
+        )
+    </insert>
+
+    <insert id="insertVoiceDetail"
+            useGeneratedKeys="true"
+            keyProperty="checkInDetailId"
+            keyColumn="CHECK_IN_DETAIL_ID">
+        INSERT INTO TB_RECITATION_CHECK_IN_DETAIL (
+            CHECK_IN_ID,
+            CERT_TYPE,
+            VOICE_FILE_URL,
+            COUNTER_COUNT,
+            STATUS
+        ) VALUES (
+            #{checkInId, jdbcType=NUMERIC},
+            'VOICE',
+            #{voiceFileUrl, jdbcType=VARCHAR},
+            #{counterCount, jdbcType=NUMERIC},
+            'Y'
+        )
+    </insert>
+
+</mapper>

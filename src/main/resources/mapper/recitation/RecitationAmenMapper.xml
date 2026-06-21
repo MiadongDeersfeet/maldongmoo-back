@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.recitation.mapper.RecitationAmenMapper">
+
+    <resultMap id="recitationAmenResultMap" type="com.maldongmu.api.recitation.domain.RecitationAmen">
+        <id property="amenId" column="AMEN_ID"/>
+        <result property="checkInId" column="CHECK_IN_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findByCheckInIdAndMemberId" resultMap="recitationAmenResultMap">
+        SELECT AMEN_ID,
+               CHECK_IN_ID,
+               MEMBER_ID,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_RECITATION_AMEN
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND DELETED_AT IS NULL
+    </select>
+
+    <select id="countActiveByCheckInId" resultType="int">
+        SELECT COUNT(*)
+          FROM TB_RECITATION_AMEN
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+    <select id="existsActiveByCheckInIdAndMemberId" resultType="boolean">
+        SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END
+          FROM TB_RECITATION_AMEN
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+    <insert id="insert">
+        INSERT INTO TB_RECITATION_AMEN (
+            CHECK_IN_ID,
+            MEMBER_ID,
+            STATUS
+        ) VALUES (
+            #{checkInId, jdbcType=NUMERIC},
+            #{memberId, jdbcType=NUMERIC},
+            'Y'
+        )
+    </insert>
+
+    <update id="activate">
+        UPDATE TB_RECITATION_AMEN
+           SET STATUS = 'Y',
+               UPDATED_AT = SYSDATE
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND DELETED_AT IS NULL
+    </update>
+
+    <update id="deactivate">
+        UPDATE TB_RECITATION_AMEN
+           SET STATUS = 'N',
+               UPDATED_AT = SYSDATE
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </update>
+
+</mapper>

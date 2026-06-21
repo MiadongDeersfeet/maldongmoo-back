@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.room.mapper.RoomMemberMapper">
+
+    <resultMap id="roomMemberResultMap" type="com.maldongmu.api.room.domain.RoomMember">
+        <id property="roomMemberId" column="ROOM_MEMBER_ID"/>
+        <result property="roomId" column="ROOM_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="roomRole" column="ROOM_ROLE"/>
+        <result property="status" column="STATUS"/>
+        <result property="joinedAt" column="JOINED_AT"/>
+        <result property="leftAt" column="LEFT_AT"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findById" resultMap="roomMemberResultMap">
+        SELECT ROOM_MEMBER_ID,
+               ROOM_ID,
+               MEMBER_ID,
+               ROOM_ROLE,
+               STATUS,
+               JOINED_AT,
+               LEFT_AT,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_MEMBER
+         WHERE ROOM_MEMBER_ID = #{roomMemberId}
+    </select>
+
+    <select id="findActiveByRoomIdAndMemberId" resultMap="roomMemberResultMap">
+        SELECT ROOM_MEMBER_ID,
+               ROOM_ID,
+               MEMBER_ID,
+               ROOM_ROLE,
+               STATUS,
+               JOINED_AT,
+               LEFT_AT,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_MEMBER
+         WHERE ROOM_ID = #{roomId}
+           AND MEMBER_ID = #{memberId}
+           AND STATUS = 'Y'
+    </select>
+
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="roomMemberId"
+            keyColumn="ROOM_MEMBER_ID">
+        INSERT INTO TB_ROOM_MEMBER (
+            ROOM_ID,
+            MEMBER_ID,
+            ROOM_ROLE
+        ) VALUES (
+            #{roomId, jdbcType=NUMERIC},
+            #{memberId, jdbcType=NUMERIC},
+            #{roomRole, jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <select id="countActiveMembersByRoomId" resultType="int">
+        SELECT COUNT(*)
+          FROM TB_ROOM_MEMBER
+         WHERE ROOM_ID = #{roomId}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+    <select id="findActiveMembersByRoomId" resultType="com.maldongmu.api.room.dto.RoomMemberResponse">
+        SELECT m.MEMBER_ID AS memberId,
+               m.MEMBER_NAME AS memberName,
+               m.PROFILE_IMAGE_URL AS profileImageUrl,
+               rm.ROOM_ROLE AS roomRole,
+               rm.JOINED_AT AS joinedAt
+          FROM TB_ROOM_MEMBER rm
+          JOIN TB_MEMBER m
+            ON m.MEMBER_ID = rm.MEMBER_ID
+         WHERE rm.ROOM_ID = #{roomId}
+           AND rm.STATUS = 'Y'
+           AND rm.DELETED_AT IS NULL
+           AND m.STATUS = 'Y'
+           AND m.DELETED_AT IS NULL
+         ORDER BY CASE rm.ROOM_ROLE
+                    WHEN 'LEADER' THEN 1
+                    WHEN 'SUB_LEADER' THEN 2
+                    ELSE 3
+                  END,
+                  rm.JOINED_AT ASC
+    </select>
+
+    <update id="leaveRoomMember">
+        UPDATE TB_ROOM_MEMBER
+           SET STATUS = 'N',
+               LEFT_AT = SYSDATE,
+               UPDATED_AT = SYSDATE
+         WHERE ROOM_ID = #{roomId}
+           AND MEMBER_ID = #{memberId}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </update>
+
+</mapper>

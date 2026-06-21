@@ -1,0 +1,12 @@
+.env
+application-secret.yml
+application-*-secret.yml
+!application-*-secret.example.yml
+src/main/resources/application-local-secret.yml
+uploads/
+*.log
+build/
+.idea/
+out/
+.gradle/
+cookies.txt

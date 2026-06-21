@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.recitation.mapper.RecitationCheckInMapper">
+
+    <resultMap id="recitationCheckInResultMap" type="com.maldongmu.api.recitation.domain.RecitationCheckIn">
+        <id property="checkInId" column="CHECK_IN_ID"/>
+        <result property="roomId" column="ROOM_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="checkInDate" column="CHECK_IN_DATE"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findTodayByRoomIdAndMemberId" resultMap="recitationCheckInResultMap">
+        SELECT CHECK_IN_ID,
+               ROOM_ID,
+               MEMBER_ID,
+               CHECK_IN_DATE,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_RECITATION_CHECK_IN
+         WHERE ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND TRUNC(CHECK_IN_DATE) = TRUNC(#{checkInDate, jdbcType=DATE})
+           AND DELETED_AT IS NULL
+    </select>
+
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="checkInId"
+            keyColumn="CHECK_IN_ID">
+        INSERT INTO TB_RECITATION_CHECK_IN (
+            ROOM_ID,
+            MEMBER_ID,
+            CHECK_IN_DATE,
+            STATUS
+        ) VALUES (
+            #{roomId, jdbcType=NUMERIC},
+            #{memberId, jdbcType=NUMERIC},
+            #{checkInDate, jdbcType=DATE},
+            #{status, jdbcType=CHAR}
+        )
+    </insert>
+
+    <update id="completeCheckIn">
+        UPDATE TB_RECITATION_CHECK_IN
+           SET STATUS = 'Y',
+               UPDATED_AT = SYSDATE
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND DELETED_AT IS NULL
+    </update>
+
+    <select id="findFeedByRoomIdAndDate" resultType="com.maldongmu.api.recitation.dto.CheckInFeedCardRow">
+        SELECT ci.CHECK_IN_ID AS checkInId,
+               ci.ROOM_ID AS roomId,
+               ci.MEMBER_ID AS memberId,
+               m.MEMBER_NAME AS memberName,
+               m.PROFILE_IMAGE_URL AS profileImageUrl,
+               ci.CHECK_IN_DATE AS checkInDate,
+               ci.STATUS AS status,
+               (SELECT COUNT(*)
+                  FROM TB_RECITATION_AMEN a
+                 WHERE a.CHECK_IN_ID = ci.CHECK_IN_ID
+                   AND a.STATUS = 'Y'
+                   AND a.DELETED_AT IS NULL) AS amenCount,
+               CASE WHEN EXISTS (
+                   SELECT 1
+                     FROM TB_RECITATION_AMEN a
+                    WHERE a.CHECK_IN_ID = ci.CHECK_IN_ID
+                      AND a.MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+                      AND a.STATUS = 'Y'
+                      AND a.DELETED_AT IS NULL
+               ) THEN 1 ELSE 0 END AS amenedByMe,
+               ci.CREATED_AT AS createdAt
+          FROM TB_RECITATION_CHECK_IN ci
+         INNER JOIN TB_MEMBER m
+            ON ci.MEMBER_ID = m.MEMBER_ID
+         WHERE ci.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND TRUNC(ci.CHECK_IN_DATE) = TRUNC(#{checkInDate, jdbcType=DATE})
+           AND ci.STATUS = 'Y'
+           AND ci.DELETED_AT IS NULL
+           AND m.STATUS = 'Y'
+           AND m.DELETED_AT IS NULL
+         ORDER BY ci.CREATED_AT DESC
+    </select>
+
+    <select id="findTargetByCheckInId" resultType="com.maldongmu.api.recitation.dto.CheckInTarget">
+        SELECT CHECK_IN_ID AS checkInId,
+               ROOM_ID AS roomId,
+               MEMBER_ID AS memberId,
+               STATUS AS status
+          FROM TB_RECITATION_CHECK_IN
+         WHERE CHECK_IN_ID = #{checkInId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+</mapper>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.room.mapper.RoomInviteMapper">
+
+    <resultMap id="roomInviteResultMap" type="com.maldongmu.api.room.domain.RoomInvite">
+        <id property="inviteId" column="INVITE_ID"/>
+        <result property="roomId" column="ROOM_ID"/>
+        <result property="inviteCode" column="INVITE_CODE"/>
+        <result property="createdBy" column="CREATED_BY"/>
+        <result property="useCount" column="USE_COUNT"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findById" resultMap="roomInviteResultMap">
+        SELECT INVITE_ID,
+               ROOM_ID,
+               INVITE_CODE,
+               CREATED_BY,
+               USE_COUNT,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_INVITE
+         WHERE INVITE_ID = #{inviteId}
+    </select>
+
+    <select id="findActiveByInviteCode" resultMap="roomInviteResultMap">
+        SELECT INVITE_ID,
+               ROOM_ID,
+               INVITE_CODE,
+               CREATED_BY,
+               USE_COUNT,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_INVITE
+         WHERE INVITE_CODE = #{inviteCode}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+    <select id="findActiveByRoomId" resultMap="roomInviteResultMap">
+        SELECT INVITE_ID,
+               ROOM_ID,
+               INVITE_CODE,
+               CREATED_BY,
+               USE_COUNT,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_INVITE
+         WHERE ROOM_ID = #{roomId}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="inviteId"
+            keyColumn="INVITE_ID">
+        INSERT INTO TB_ROOM_INVITE (
+            ROOM_ID,
+            INVITE_CODE,
+            CREATED_BY
+        ) VALUES (
+            #{roomId, jdbcType=NUMERIC},
+            #{inviteCode, jdbcType=VARCHAR},
+            #{createdBy, jdbcType=NUMERIC}
+        )
+    </insert>
+
+    <update id="increaseUseCount">
+        UPDATE TB_ROOM_INVITE
+           SET USE_COUNT = USE_COUNT + 1,
+               UPDATED_AT = SYSDATE
+         WHERE INVITE_ID = #{inviteId}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </update>
+
+</mapper>

@@ -28,11 +28,12 @@ server:
   servlet:
     session:
       cookie:
-        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: none
+        secure: true
 
 app:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://maldongmoo-front-two.vercel.app}
   frontend:
     success-redirect-url: ${FRONTEND_SUCCESS_REDIRECT_URL}
     failure-redirect-url: ${FRONTEND_FAILURE_REDIRECT_URL}

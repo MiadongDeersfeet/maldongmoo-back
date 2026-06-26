@@ -13,6 +13,7 @@ import com.maldongmu.api.recitation.dto.TodayCheckInResponse;
 import com.maldongmu.api.recitation.dto.VoiceCheckInResponse;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInDetailMapper;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInMapper;
+import com.maldongmu.api.recitation.support.CheckInDateSupport;
 import com.maldongmu.api.recitation.support.VoiceFileStorage;
 import com.maldongmu.api.room.domain.Room;
 import com.maldongmu.api.room.mapper.RoomMapper;
@@ -54,7 +55,7 @@ public class RecitationCheckInService {
 
         validateRoomAndMemberAccess(roomId, memberId);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         RecitationCheckIn checkIn = recitationCheckInMapper.findTodayByRoomIdAndMemberId(roomId, memberId, today);
         if (checkIn == null) {
             return new TodayCheckInResponse(
@@ -91,7 +92,7 @@ public class RecitationCheckInService {
 
         validateRoomAndMemberAccess(roomId, memberId);
 
-        LocalDate targetDate = date != null ? date : LocalDate.now();
+        LocalDate targetDate = date != null ? date : CheckInDateSupport.today();
         List<CheckInFeedCardRow> feeds = recitationCheckInMapper.findFeedByRoomIdAndDate(
                 roomId,
                 memberId,
@@ -115,7 +116,7 @@ public class RecitationCheckInService {
         validateCounterCheckInRequest(roomId, memberId, request);
         validateRoomAndMemberAccess(roomId, memberId);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         CheckInResolution resolution = resolveOrCreateTodayCheckInId(roomId, memberId, today);
         Long checkInId = resolution.checkInId();
 
@@ -162,7 +163,7 @@ public class RecitationCheckInService {
 
         validateRoomAndMemberAccess(roomId, memberId);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         CheckInResolution resolution = resolveOrCreateTodayCheckInId(roomId, memberId, today);
         Long checkInId = resolution.checkInId();
         String voiceFileUrl = voiceFileStorage.store(roomId, memberId, today, voiceFile);

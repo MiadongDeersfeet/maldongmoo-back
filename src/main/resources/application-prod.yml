@@ -40,4 +40,3 @@ app:
   upload:
     voice-dir: /home/ubuntu/maldongmu/uploads/voices
     voice-url-prefix: /uploads/voice
-    max-voice-file-size: 20MB

@@ -208,7 +208,7 @@ class RoomControllerTest {
     void getMyRoomsReturnsLeaderRoomWithInviteCode() throws Exception {
         LocalDateTime joinedAt = LocalDateTime.of(2026, 6, 21, 1, 0, 0);
         MyRoomResponse leaderRoom = new MyRoomResponse(
-                33L, ROOM_NAME, MEMBER_ID, MEMBER_LIMIT, 1, "LEADER", joinedAt, INVITE_CODE
+                33L, ROOM_NAME, MEMBER_ID, MEMBER_LIMIT, 1, "LEADER", joinedAt, INVITE_CODE, 0, 0, false
         );
         when(roomService.getMyRooms(MEMBER_ID)).thenReturn(List.of(leaderRoom));
 
@@ -232,7 +232,7 @@ class RoomControllerTest {
     void getMyRoomsReturnsMemberRoomWithoutInviteCode() throws Exception {
         LocalDateTime joinedAt = LocalDateTime.of(2026, 6, 21, 2, 0, 0);
         MyRoomResponse memberRoom = new MyRoomResponse(
-                34L, "로마서 암송방", 2L, MEMBER_LIMIT, 2, "MEMBER", joinedAt, null
+                34L, "로마서 암송방", 2L, MEMBER_LIMIT, 2, "MEMBER", joinedAt, null, 0, 0, false
         );
         when(roomService.getMyRooms(MEMBER_ID)).thenReturn(List.of(memberRoom));
 

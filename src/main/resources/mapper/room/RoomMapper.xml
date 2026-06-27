@@ -61,7 +61,10 @@
                CASE
                    WHEN rm.ROOM_ROLE IN ('LEADER', 'SUB_LEADER') THEN ri.INVITE_CODE
                    ELSE NULL
-               END AS inviteCode
+               END AS inviteCode,
+               NULL AS unreadChatCount,
+               NULL AS unreadCheckInCount,
+               NULL AS hasNewActivity
           FROM TB_ROOM_MEMBER rm
           JOIN TB_ROOM r
             ON r.ROOM_ID = rm.ROOM_ID

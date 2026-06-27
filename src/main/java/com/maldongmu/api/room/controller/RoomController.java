@@ -9,8 +9,10 @@ import com.maldongmu.api.room.dto.CreateRoomCommand;
 import com.maldongmu.api.room.dto.CreateRoomRequest;
 import com.maldongmu.api.room.dto.CreateRoomResponse;
 import com.maldongmu.api.room.dto.CreateRoomResult;
+import com.maldongmu.api.room.dto.EncourageRoomMemberResponse;
 import com.maldongmu.api.room.dto.JoinRoomRequest;
 import com.maldongmu.api.room.dto.JoinRoomResponse;
+import com.maldongmu.api.room.dto.KickRoomMemberResponse;
 import com.maldongmu.api.room.dto.LeaveRoomResponse;
 import com.maldongmu.api.room.dto.MyRoomResponse;
 import com.maldongmu.api.room.dto.RoomDetailResponse;
@@ -102,6 +104,30 @@ public class RoomController {
         Long memberId = resolveLoggedInMemberId(authentication, session);
         LeaveRoomResponse result = roomService.leaveRoom(roomId, memberId);
         return ApiResponse.success("암송방에서 나갔습니다.", result);
+    }
+
+    @PostMapping("/{roomId}/members/{memberId}/kick")
+    public ApiResponse<KickRoomMemberResponse> kickRoomMember(
+            @PathVariable Long roomId,
+            @PathVariable Long memberId,
+            Authentication authentication,
+            HttpSession session
+    ) {
+        Long actorMemberId = resolveLoggedInMemberId(authentication, session);
+        KickRoomMemberResponse result = roomService.kickRoomMember(roomId, actorMemberId, memberId);
+        return ApiResponse.success("멤버를 내보냈습니다.", result);
+    }
+
+    @PostMapping("/{roomId}/members/{memberId}/encourage")
+    public ApiResponse<EncourageRoomMemberResponse> encourageRoomMember(
+            @PathVariable Long roomId,
+            @PathVariable Long memberId,
+            Authentication authentication,
+            HttpSession session
+    ) {
+        Long actorMemberId = resolveLoggedInMemberId(authentication, session);
+        EncourageRoomMemberResponse result = roomService.encourageRoomMember(roomId, actorMemberId, memberId);
+        return ApiResponse.success("격려 알림을 보냈습니다.", result);
     }
 
     private Long resolveLoggedInMemberId(Authentication authentication, HttpSession session) {

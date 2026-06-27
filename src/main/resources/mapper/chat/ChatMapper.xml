@@ -17,7 +17,7 @@
         <result property="deletedAt" column="DELETED_AT"/>
     </resultMap>
 
-    <select id="findMessagesByRoomId" resultType="com.maldongmu.api.chat.dto.ChatMessageResponse">
+    <select id="findMessagesByRoomId" resultType="com.maldongmu.api.chat.dto.ChatMessageRow">
         SELECT c.CHAT_ID AS messageId,
                c.ROOM_ID AS roomId,
                c.MEMBER_ID AS memberId,
@@ -28,7 +28,8 @@
                CASE
                    WHEN c.STATUS = 'N' OR c.DELETED_AT IS NOT NULL THEN 'Y'
                    ELSE 'N'
-               END AS isDeleted
+               END AS isDeleted,
+               NULL AS unreadCount
           FROM TB_ROOM_CHAT c
          INNER JOIN TB_MEMBER m
             ON c.MEMBER_ID = m.MEMBER_ID
@@ -40,7 +41,22 @@
          ORDER BY c.CREATED_AT ASC
     </select>
 
-    <select id="findMessageById" resultType="com.maldongmu.api.chat.dto.ChatMessageResponse">
+    <select id="countUnreadMessagesForMember" resultType="int">
+        SELECT COUNT(*)
+          FROM TB_ROOM_CHAT c
+         WHERE c.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND c.MEMBER_ID != #{memberId, jdbcType=NUMERIC}
+           AND c.STATUS = 'Y'
+           AND c.DELETED_AT IS NULL
+           AND c.CHAT_ID > NVL((
+               SELECT r.LAST_READ_CHAT_ID
+                 FROM TB_ROOM_CHAT_READ r
+                WHERE r.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+                  AND r.MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           ), 0)
+    </select>
+
+    <select id="findMessageById" resultType="com.maldongmu.api.chat.dto.ChatMessageRow">
         SELECT c.CHAT_ID AS messageId,
                c.ROOM_ID AS roomId,
                c.MEMBER_ID AS memberId,
@@ -51,7 +67,8 @@
                CASE
                    WHEN c.STATUS = 'N' OR c.DELETED_AT IS NOT NULL THEN 'Y'
                    ELSE 'N'
-               END AS isDeleted
+               END AS isDeleted,
+               NULL AS unreadCount
           FROM TB_ROOM_CHAT c
          INNER JOIN TB_MEMBER m
             ON c.MEMBER_ID = m.MEMBER_ID

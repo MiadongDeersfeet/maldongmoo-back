@@ -33,6 +33,15 @@ public enum ErrorCode {
     ROOM_LEAVE_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "ROOM_LEAVE_INVALID_REQUEST", "방 나가기 요청 정보가 올바르지 않습니다."),
     ROOM_LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "ROOM_LEADER_CANNOT_LEAVE", "방장은 다른 멤버가 있을 때 방을 나갈 수 없습니다."),
     ROOM_LEAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "ROOM_LEAVE_FAILED", "암송방 나가기에 실패했습니다."),
+    ROOM_KICK_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "ROOM_KICK_INVALID_REQUEST", "멤버 내보내기 요청 정보가 올바르지 않습니다."),
+    ROOM_KICK_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "ROOM_KICK_PERMISSION_DENIED", "멤버를 내보낼 권한이 없습니다."),
+    ROOM_KICK_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_KICK_TARGET_NOT_FOUND", "내보낼 멤버를 찾을 수 없습니다."),
+    ROOM_KICK_CANNOT_TARGET_SELF(HttpStatus.BAD_REQUEST, "ROOM_KICK_CANNOT_TARGET_SELF", "본인은 내보낼 수 없습니다."),
+    ROOM_KICK_CANNOT_TARGET_LEADER(HttpStatus.CONFLICT, "ROOM_KICK_CANNOT_TARGET_LEADER", "방장은 내보낼 수 없습니다."),
+    ROOM_KICK_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "ROOM_KICK_FAILED", "멤버 내보내기에 실패했습니다."),
+    ROOM_ENCOURAGE_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "ROOM_ENCOURAGE_INVALID_REQUEST", "격려하기 요청 정보가 올바르지 않습니다."),
+    ROOM_ENCOURAGE_CANNOT_TARGET_SELF(HttpStatus.BAD_REQUEST, "ROOM_ENCOURAGE_CANNOT_TARGET_SELF", "본인에게는 격려하기를 보낼 수 없습니다."),
+    ROOM_ENCOURAGE_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "ROOM_ENCOURAGE_TARGET_NOT_FOUND", "격려할 멤버를 찾을 수 없습니다."),
     INVITE_CODE_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "INVITE_CODE_GENERATION_FAILED", "초대코드 생성에 실패했습니다."),
 
     SECTION_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "SECTION_INVALID_REQUEST", "암송 본문 요청 정보가 올바르지 않습니다."),
@@ -50,7 +59,9 @@ public enum ErrorCode {
     AMEN_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "AMEN_INVALID_REQUEST", "아멘 요청 정보가 올바르지 않습니다."),
 
     CHAT_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "CHAT_INVALID_REQUEST", "채팅 요청 정보가 올바르지 않습니다."),
-    CHAT_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CHAT_CREATE_FAILED", "채팅 메시지 저장에 실패했습니다.");
+    CHAT_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CHAT_CREATE_FAILED", "채팅 메시지 저장에 실패했습니다."),
+    CHAT_READ_UPDATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CHAT_READ_UPDATE_FAILED", "채팅 읽음 상태 저장에 실패했습니다."),
+    CHECK_IN_READ_UPDATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CHECK_IN_READ_UPDATE_FAILED", "인증 읽음 상태 저장에 실패했습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

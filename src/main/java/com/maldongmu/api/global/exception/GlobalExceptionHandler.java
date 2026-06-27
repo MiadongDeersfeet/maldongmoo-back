@@ -10,6 +10,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.time.LocalDateTime;
@@ -88,6 +89,15 @@ public class GlobalExceptionHandler {
 
         ApiResponse<Void> body = ApiResponse.fail(ErrorCode.COMMON_INVALID_REQUEST);
         return ResponseEntity.status(ErrorCode.COMMON_INVALID_REQUEST.getHttpStatus()).body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException exception
+    ) {
+        log.warn("Voice upload exceeded multipart size limit", exception);
+        ApiResponse<Void> body = ApiResponse.fail(ErrorCode.CHECK_IN_INVALID_REQUEST);
+        return ResponseEntity.status(ErrorCode.CHECK_IN_INVALID_REQUEST.getHttpStatus()).body(body);
     }
 
     @ExceptionHandler(Exception.class)

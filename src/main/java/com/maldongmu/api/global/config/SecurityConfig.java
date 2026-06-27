@@ -7,6 +7,7 @@ import com.maldongmu.api.global.security.CustomAccessDeniedHandler;
 import com.maldongmu.api.global.security.CustomAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -36,6 +37,9 @@ public class SecurityConfig {
     private final ObjectProvider<OAuth2LoginFailureHandler> oauth2LoginFailureHandlerProvider;
     private final CookieCsrfTokenRepository csrfTokenRepository;
 
+    @Value("${app.dev-test-login.enabled:false}")
+    private boolean devTestLoginEnabled;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
@@ -57,14 +61,17 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/csrf").permitAll()
-                        .requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
-                        .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll()
-                );
+                .authorizeHttpRequests(auth -> {
+                    if (devTestLoginEnabled) {
+                        auth.requestMatchers(HttpMethod.POST, "/api/dev/test-login/**").permitAll();
+                    }
+                    auth.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/csrf").permitAll()
+                            .requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
+                            .requestMatchers("/api/**").authenticated()
+                            .anyRequest().permitAll();
+                });
 
         if (clientRegistrationRepositoryProvider.getIfAvailable() != null) {
             CustomOAuth2UserService userService = customOAuth2UserServiceProvider.getIfAvailable();

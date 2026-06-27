@@ -2,6 +2,8 @@ package com.maldongmu.api.recitation.service;
 
 import com.maldongmu.api.global.exception.BusinessException;
 import com.maldongmu.api.global.exception.ErrorCode;
+import com.maldongmu.api.global.support.ApiDateTimeMapper;
+import com.maldongmu.api.global.support.AppDateTimeSupport;
 import com.maldongmu.api.recitation.domain.RecitationCheckIn;
 import com.maldongmu.api.recitation.domain.RecitationCheckInDetail;
 import com.maldongmu.api.recitation.dto.CheckInDetailResponse;
@@ -9,12 +11,15 @@ import com.maldongmu.api.recitation.dto.CheckInFeedCardRow;
 import com.maldongmu.api.recitation.dto.CheckInFeedResponse;
 import com.maldongmu.api.recitation.dto.CounterCheckInRequest;
 import com.maldongmu.api.recitation.dto.CounterCheckInResponse;
+import com.maldongmu.api.recitation.dto.MarkCheckInReadRequest;
 import com.maldongmu.api.recitation.dto.TodayCheckInResponse;
 import com.maldongmu.api.recitation.dto.VoiceCheckInResponse;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInDetailMapper;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInMapper;
+import com.maldongmu.api.recitation.mapper.RoomCheckInReadMapper;
 import com.maldongmu.api.recitation.support.CheckInDateSupport;
 import com.maldongmu.api.recitation.support.VoiceFileStorage;
+import com.maldongmu.api.push.service.PushNotificationService;
 import com.maldongmu.api.room.domain.Room;
 import com.maldongmu.api.room.mapper.RoomMapper;
 import com.maldongmu.api.room.mapper.RoomMemberMapper;
@@ -47,6 +52,8 @@ public class RecitationCheckInService {
     private final RoomMemberMapper roomMemberMapper;
     private final VoiceFileStorage voiceFileStorage;
     private final RoomEventPublisher roomEventPublisher;
+    private final RoomCheckInReadMapper roomCheckInReadMapper;
+    private final PushNotificationService pushNotificationService;
 
     public TodayCheckInResponse getTodayCheckIn(Long roomId, Long memberId) {
         if (roomId == null || memberId == null) {
@@ -81,7 +88,7 @@ public class RecitationCheckInService {
                 checkIn.getCheckInId(),
                 checkIn.getCheckInDate() != null ? checkIn.getCheckInDate() : today,
                 checkIn.getStatus(),
-                details
+                ApiDateTimeMapper.toDisplayDetails(details)
         );
     }
 
@@ -136,7 +143,7 @@ public class RecitationCheckInService {
 
         LocalDateTime createdAt = resolveDetailCreatedAt(checkInId, detail.getCheckInDetailId());
 
-        publishCheckInEvent(roomId, checkInId, memberId, resolution.created());
+        publishCheckInEvent(roomId, checkInId, memberId, resolution.created(), CERT_TYPE_COUNTER);
 
         return new CounterCheckInResponse(
                 checkInId,
@@ -147,7 +154,7 @@ public class RecitationCheckInService {
                 CERT_TYPE_COUNTER,
                 request.counterCount(),
                 STATUS_ACTIVE,
-                createdAt
+                AppDateTimeSupport.toDisplayDateTime(createdAt)
         );
     }
 
@@ -184,7 +191,7 @@ public class RecitationCheckInService {
 
         LocalDateTime createdAt = resolveDetailCreatedAt(checkInId, detail.getCheckInDetailId());
 
-        publishCheckInEvent(roomId, checkInId, memberId, resolution.created());
+        publishCheckInEvent(roomId, checkInId, memberId, resolution.created(), CERT_TYPE_VOICE);
 
         return new VoiceCheckInResponse(
                 checkInId,
@@ -195,8 +202,30 @@ public class RecitationCheckInService {
                 CERT_TYPE_VOICE,
                 voiceFileUrl,
                 STATUS_ACTIVE,
-                createdAt
+                AppDateTimeSupport.toDisplayDateTime(createdAt)
         );
+    }
+
+    @Transactional
+    public void markCheckInAsRead(Long roomId, Long memberId, MarkCheckInReadRequest request) {
+        if (roomId == null || memberId == null) {
+            throw new BusinessException(ErrorCode.CHECK_IN_INVALID_REQUEST);
+        }
+        if (request == null || request.lastReadCheckInDetailId() == null) {
+            throw new BusinessException(ErrorCode.CHECK_IN_INVALID_REQUEST);
+        }
+
+        validateRoomAndMemberAccess(roomId, memberId);
+        validateCheckInDetailBelongsToRoom(roomId, request.lastReadCheckInDetailId());
+
+        int updated = roomCheckInReadMapper.upsertLastRead(
+                roomId,
+                memberId,
+                request.lastReadCheckInDetailId()
+        );
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.CHECK_IN_READ_UPDATE_FAILED);
+        }
     }
 
     private void validateRoomAndMemberAccess(Long roomId, Long memberId) {
@@ -230,11 +259,19 @@ public class RecitationCheckInService {
         return new CheckInResolution(newCheckIn.getCheckInId(), true);
     }
 
-    private void publishCheckInEvent(Long roomId, Long checkInId, Long memberId, boolean created) {
+    private void publishCheckInEvent(Long roomId, Long checkInId, Long memberId, boolean created, String certType) {
         if (created) {
             roomEventPublisher.publishCheckInCreated(roomId, checkInId, memberId);
+            pushNotificationService.sendCheckInCreatedPush(roomId, memberId, certType);
         } else {
             roomEventPublisher.publishCheckInUpdated(roomId, checkInId, memberId);
+        }
+    }
+
+    private void validateCheckInDetailBelongsToRoom(Long roomId, Long checkInDetailId) {
+        Long detailRoomId = roomCheckInReadMapper.findActiveDetailRoomId(checkInDetailId);
+        if (detailRoomId == null || !roomId.equals(detailRoomId)) {
+            throw new BusinessException(ErrorCode.CHECK_IN_INVALID_REQUEST);
         }
     }
 
@@ -289,10 +326,10 @@ public class RecitationCheckInService {
                 row.profileImageUrl(),
                 row.checkInDate(),
                 row.status(),
-                details,
+                ApiDateTimeMapper.toDisplayDetails(details),
                 row.amenCount(),
                 row.amenedByMe(),
-                row.createdAt()
+                AppDateTimeSupport.toDisplayDateTime(row.createdAt())
         );
     }
 }

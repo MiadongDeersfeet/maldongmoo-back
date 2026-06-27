@@ -2,12 +2,15 @@ package com.maldongmu.api.room.service;
 
 import com.maldongmu.api.global.exception.BusinessException;
 import com.maldongmu.api.global.exception.ErrorCode;
+import com.maldongmu.api.push.service.PushNotificationService;
 import com.maldongmu.api.room.domain.Room;
 import com.maldongmu.api.room.domain.RoomInvite;
 import com.maldongmu.api.room.domain.RoomMember;
 import com.maldongmu.api.room.dto.CreateRoomCommand;
 import com.maldongmu.api.room.dto.CreateRoomResult;
+import com.maldongmu.api.room.dto.EncourageRoomMemberResponse;
 import com.maldongmu.api.room.dto.JoinRoomResponse;
+import com.maldongmu.api.room.dto.KickRoomMemberResponse;
 import com.maldongmu.api.room.dto.LeaveRoomResponse;
 import com.maldongmu.api.room.dto.MyRoomResponse;
 import com.maldongmu.api.room.dto.RoomDetailResponse;
@@ -21,6 +24,8 @@ import com.maldongmu.api.room.mapper.RoomMemberMapper;
 import com.maldongmu.api.room.support.InviteCodeGenerator;
 import com.maldongmu.api.room.websocket.RoomEventPublisher;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RoomService {
 
+    private static final Logger log = LoggerFactory.getLogger(RoomService.class);
     private static final String LEADER_ROLE = "LEADER";
     private static final String MEMBER_ROLE = "MEMBER";
     private static final int DEFAULT_MEMBER_LIMIT = 10;
@@ -41,6 +47,8 @@ public class RoomService {
     private final RoomInviteMapper roomInviteMapper;
     private final InviteCodeGenerator inviteCodeGenerator;
     private final RoomEventPublisher roomEventPublisher;
+    private final RoomUnreadService roomUnreadService;
+    private final PushNotificationService pushNotificationService;
 
     public List<MyRoomResponse> getMyRooms(Long memberId) {
         if (memberId == null) {
@@ -51,7 +59,7 @@ public class RoomService {
         if (rooms == null || rooms.isEmpty()) {
             return Collections.emptyList();
         }
-        return rooms;
+        return roomUnreadService.enrichMyRooms(rooms, memberId);
     }
 
     public RoomDetailResponse getRoomDetail(Long roomId, Long memberId) {
@@ -127,6 +135,72 @@ public class RoomService {
         return new LeaveRoomResponse(roomId, memberId, true);
     }
 
+    @Transactional
+    public KickRoomMemberResponse kickRoomMember(Long roomId, Long actorMemberId, Long targetMemberId) {
+        if (roomId == null || actorMemberId == null || targetMemberId == null) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_INVALID_REQUEST);
+        }
+        if (actorMemberId.equals(targetMemberId)) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_CANNOT_TARGET_SELF);
+        }
+
+        Room room = roomMapper.findById(roomId);
+        if (room == null || !"Y".equals(room.getStatus()) || room.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.ROOM_NOT_FOUND);
+        }
+
+        RoomMember actor = roomMemberMapper.findActiveByRoomIdAndMemberId(roomId, actorMemberId);
+        if (actor == null) {
+            throw new BusinessException(ErrorCode.ROOM_ACCESS_DENIED);
+        }
+        if (!LEADER_ROLE.equals(actor.getRoomRole())) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_PERMISSION_DENIED);
+        }
+
+        RoomMember target = roomMemberMapper.findActiveByRoomIdAndMemberId(roomId, targetMemberId);
+        if (target == null) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_TARGET_NOT_FOUND);
+        }
+        if (LEADER_ROLE.equals(target.getRoomRole())) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_CANNOT_TARGET_LEADER);
+        }
+
+        int affectedRows = roomMemberMapper.leaveRoomMember(roomId, targetMemberId);
+        if (affectedRows != 1) {
+            throw new BusinessException(ErrorCode.ROOM_KICK_FAILED);
+        }
+
+        roomEventPublisher.publishRoomMemberLeft(roomId, targetMemberId);
+        return new KickRoomMemberResponse(roomId, targetMemberId, true);
+    }
+
+    public EncourageRoomMemberResponse encourageRoomMember(Long roomId, Long actorMemberId, Long targetMemberId) {
+        if (roomId == null || actorMemberId == null || targetMemberId == null) {
+            throw new BusinessException(ErrorCode.ROOM_ENCOURAGE_INVALID_REQUEST);
+        }
+        if (actorMemberId.equals(targetMemberId)) {
+            throw new BusinessException(ErrorCode.ROOM_ENCOURAGE_CANNOT_TARGET_SELF);
+        }
+
+        Room room = roomMapper.findById(roomId);
+        if (room == null || !"Y".equals(room.getStatus()) || room.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.ROOM_NOT_FOUND);
+        }
+
+        if (roomMemberMapper.findActiveByRoomIdAndMemberId(roomId, actorMemberId) == null) {
+            throw new BusinessException(ErrorCode.ROOM_ACCESS_DENIED);
+        }
+
+        RoomMember target = roomMemberMapper.findActiveByRoomIdAndMemberId(roomId, targetMemberId);
+        if (target == null) {
+            throw new BusinessException(ErrorCode.ROOM_ENCOURAGE_TARGET_NOT_FOUND);
+        }
+
+        pushNotificationService.sendEncouragePush(roomId, actorMemberId, targetMemberId);
+
+        return new EncourageRoomMemberResponse(roomId, targetMemberId, true);
+    }
+
     private void deactivateRoomIfLastLeaderLeaves(Long roomId, RoomMember roomMember, int activeMemberCount) {
         if (!LEADER_ROLE.equals(roomMember.getRoomRole()) || activeMemberCount != 1) {
             return;
@@ -171,14 +245,26 @@ public class RoomService {
             throw new BusinessException(ErrorCode.ROOM_MEMBER_LIMIT_EXCEEDED);
         }
 
-        RoomMember roomMember = new RoomMember();
-        roomMember.setRoomId(room.getRoomId());
-        roomMember.setMemberId(memberId);
-        roomMember.setRoomRole(MEMBER_ROLE);
+        RoomMember existingMembership = roomMemberMapper.findByRoomIdAndMemberId(room.getRoomId(), memberId);
+        if (existingMembership != null) {
+            int reactivatedRows = roomMemberMapper.reactivateRoomMember(
+                    room.getRoomId(),
+                    memberId,
+                    MEMBER_ROLE
+            );
+            if (reactivatedRows != 1) {
+                throw new BusinessException(ErrorCode.ROOM_JOIN_FAILED);
+            }
+        } else {
+            RoomMember roomMember = new RoomMember();
+            roomMember.setRoomId(room.getRoomId());
+            roomMember.setMemberId(memberId);
+            roomMember.setRoomRole(MEMBER_ROLE);
 
-        int roomMemberAffectedRows = roomMemberMapper.insert(roomMember);
-        if (roomMemberAffectedRows != 1 || roomMember.getRoomMemberId() == null) {
-            throw new BusinessException(ErrorCode.ROOM_JOIN_FAILED);
+            int roomMemberAffectedRows = roomMemberMapper.insert(roomMember);
+            if (roomMemberAffectedRows != 1 || roomMember.getRoomMemberId() == null) {
+                throw new BusinessException(ErrorCode.ROOM_JOIN_FAILED);
+            }
         }
 
         int inviteAffectedRows = roomInviteMapper.increaseUseCount(roomInvite.getInviteId());

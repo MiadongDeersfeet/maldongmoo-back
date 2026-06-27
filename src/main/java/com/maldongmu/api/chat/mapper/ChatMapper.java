@@ -1,7 +1,7 @@
 package com.maldongmu.api.chat.mapper;
 
 import com.maldongmu.api.chat.domain.RoomChat;
-import com.maldongmu.api.chat.dto.ChatMessageResponse;
+import com.maldongmu.api.chat.dto.ChatMessageRow;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -17,7 +17,7 @@ public interface ChatMapper {
      * @param roomId room identifier (must not be null)
      * @return matching messages; empty list when none exist
      */
-    List<ChatMessageResponse> findMessagesByRoomId(@Param("roomId") Long roomId);
+    List<ChatMessageRow> findMessagesByRoomId(@Param("roomId") Long roomId);
 
     /**
      * Finds a chat message by id with member profile fields.
@@ -25,7 +25,7 @@ public interface ChatMapper {
      * @param chatId chat identifier (must not be null)
      * @return matching message, or {@code null} if none exists
      */
-    ChatMessageResponse findMessageById(@Param("chatId") Long chatId);
+    ChatMessageRow findMessageById(@Param("chatId") Long chatId);
 
     /**
      * Inserts a chat message. {@code chatId} is populated from Oracle Identity after insert.
@@ -34,4 +34,9 @@ public interface ChatMapper {
      * @return number of affected rows (expected {@code 1})
      */
     int insertMessage(RoomChat roomChat);
+
+    int countUnreadMessagesForMember(
+            @Param("roomId") Long roomId,
+            @Param("memberId") Long memberId
+    );
 }

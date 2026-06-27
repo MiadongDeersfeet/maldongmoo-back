@@ -1,5 +1,7 @@
 package com.maldongmu.api.recitation.support;
 
+import com.maldongmu.api.global.support.AppDateTimeSupport;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 
@@ -8,12 +10,12 @@ import java.time.ZoneId;
  */
 public final class CheckInDateSupport {
 
-    public static final ZoneId CHECK_IN_ZONE = ZoneId.of("Asia/Seoul");
+    public static final ZoneId CHECK_IN_ZONE = AppDateTimeSupport.DISPLAY_ZONE;
 
     private CheckInDateSupport() {
     }
 
     public static LocalDate today() {
-        return LocalDate.now(CHECK_IN_ZONE);
+        return AppDateTimeSupport.todayInDisplayZone();
     }
 }

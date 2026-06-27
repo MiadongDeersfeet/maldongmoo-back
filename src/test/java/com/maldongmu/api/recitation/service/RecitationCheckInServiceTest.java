@@ -13,6 +13,10 @@ import com.maldongmu.api.recitation.dto.TodayCheckInResponse;
 import com.maldongmu.api.recitation.dto.VoiceCheckInResponse;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInDetailMapper;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInMapper;
+import com.maldongmu.api.global.support.AppDateTimeSupport;
+import com.maldongmu.api.push.service.PushNotificationService;
+import com.maldongmu.api.recitation.mapper.RoomCheckInReadMapper;
+import com.maldongmu.api.recitation.support.CheckInDateSupport;
 import com.maldongmu.api.recitation.support.VoiceFileStorage;
 import com.maldongmu.api.room.websocket.RoomEventPublisher;
 import com.maldongmu.api.room.domain.Room;
@@ -69,6 +73,12 @@ class RecitationCheckInServiceTest {
 
     @Mock
     private RoomEventPublisher roomEventPublisher;
+
+    @Mock
+    private RoomCheckInReadMapper roomCheckInReadMapper;
+
+    @Mock
+    private PushNotificationService pushNotificationService;
 
     @InjectMocks
     private RecitationCheckInService recitationCheckInService;
@@ -132,14 +142,14 @@ class RecitationCheckInServiceTest {
 
         assertFalse(response.checkedIn());
         assertNull(response.checkInId());
-        assertEquals(LocalDate.now(), response.checkInDate());
+        assertEquals(CheckInDateSupport.today(), response.checkInDate());
         assertEquals("N", response.status());
         assertTrue(response.details().isEmpty());
     }
 
     @Test
     void getTodayCheckInReturnsCheckedInWithDetails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn checkIn = new RecitationCheckIn();
@@ -243,7 +253,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createCounterCheckInInsertsCheckInAndDetailWhenNoTodayRecord() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         LocalDateTime createdAt = LocalDateTime.of(2026, 6, 21, 3, 10, 0);
         Room room = activeRoom();
         RoomMember member = activeMember();
@@ -279,12 +289,12 @@ class RecitationCheckInServiceTest {
         assertEquals(CHECK_IN_DETAIL_ID, response.checkInDetailId());
         assertEquals(30, response.counterCount());
         assertEquals("Y", response.status());
-        assertEquals(createdAt, response.createdAt());
+        assertEquals(AppDateTimeSupport.toDisplayDateTime(createdAt), response.createdAt());
     }
 
     @Test
     void createCounterCheckInReusesTodayCheckInWithoutInsert() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         LocalDateTime createdAt = LocalDateTime.of(2026, 6, 21, 4, 0, 0);
         Room room = activeRoom();
         RoomMember member = activeMember();
@@ -323,7 +333,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createCounterCheckInFailsWhenDetailInsertFails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn existingCheckIn = new RecitationCheckIn();
@@ -344,7 +354,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createCounterCheckInFailsWhenCheckInUpdateFails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn existingCheckIn = new RecitationCheckIn();
@@ -448,7 +458,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createVoiceCheckInInsertsCheckInAndDetailWhenNoTodayRecord() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         LocalDateTime createdAt = LocalDateTime.of(2026, 6, 21, 3, 30, 0);
         Room room = activeRoom();
         RoomMember member = activeMember();
@@ -491,7 +501,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createVoiceCheckInReusesTodayCheckInWithoutInsert() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         LocalDateTime createdAt = LocalDateTime.of(2026, 6, 21, 4, 30, 0);
         Room room = activeRoom();
         RoomMember member = activeMember();
@@ -525,7 +535,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createVoiceCheckInFailsWhenFileSaveFails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn existingCheckIn = new RecitationCheckIn();
@@ -547,7 +557,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createVoiceCheckInFailsWhenDetailInsertFails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn existingCheckIn = new RecitationCheckIn();
@@ -569,7 +579,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void createVoiceCheckInFailsWhenCheckInUpdateFails() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         Room room = activeRoom();
         RoomMember member = activeMember();
         RecitationCheckIn existingCheckIn = new RecitationCheckIn();
@@ -598,7 +608,7 @@ class RecitationCheckInServiceTest {
     void getCheckInFeedRejectsNullRoomId() {
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> recitationCheckInService.getCheckInFeed(null, MEMBER_ID, LocalDate.now())
+                () -> recitationCheckInService.getCheckInFeed(null, MEMBER_ID, CheckInDateSupport.today())
         );
 
         assertEquals(ErrorCode.CHECK_IN_INVALID_REQUEST, exception.getErrorCode());
@@ -608,7 +618,7 @@ class RecitationCheckInServiceTest {
     void getCheckInFeedRejectsNullMemberId() {
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, null, LocalDate.now())
+                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, null, CheckInDateSupport.today())
         );
 
         assertEquals(ErrorCode.CHECK_IN_INVALID_REQUEST, exception.getErrorCode());
@@ -620,7 +630,7 @@ class RecitationCheckInServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, MEMBER_ID, LocalDate.now())
+                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, MEMBER_ID, CheckInDateSupport.today())
         );
 
         assertEquals(ErrorCode.ROOM_NOT_FOUND, exception.getErrorCode());
@@ -634,7 +644,7 @@ class RecitationCheckInServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, MEMBER_ID, LocalDate.now())
+                () -> recitationCheckInService.getCheckInFeed(ROOM_ID, MEMBER_ID, CheckInDateSupport.today())
         );
 
         assertEquals(ErrorCode.ROOM_ACCESS_DENIED, exception.getErrorCode());
@@ -642,7 +652,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void getCheckInFeedReturnsEmptyListWhenNoFeed() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         stubActiveRoomAndMember();
         when(recitationCheckInMapper.findFeedByRoomIdAndDate(ROOM_ID, MEMBER_ID, today)).thenReturn(List.of());
 
@@ -693,7 +703,7 @@ class RecitationCheckInServiceTest {
 
     @Test
     void getCheckInFeedUsesTodayWhenDateIsNull() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = CheckInDateSupport.today();
         stubActiveRoomAndMember();
         when(recitationCheckInMapper.findFeedByRoomIdAndDate(ROOM_ID, MEMBER_ID, today)).thenReturn(null);
 

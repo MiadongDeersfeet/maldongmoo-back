@@ -3,6 +3,7 @@ package com.maldongmu.api.chat.controller;
 import com.maldongmu.api.auth.oauth.CustomOAuth2User;
 import com.maldongmu.api.chat.dto.ChatMessageResponse;
 import com.maldongmu.api.chat.dto.SendChatMessageRequest;
+import com.maldongmu.api.chat.service.ChatReactionService;
 import com.maldongmu.api.chat.service.ChatService;
 import com.maldongmu.api.global.config.CorsConfig;
 import com.maldongmu.api.global.config.CorsProperties;
@@ -14,6 +15,8 @@ import com.maldongmu.api.global.security.CustomAccessDeniedHandler;
 import com.maldongmu.api.global.security.CustomAuthenticationEntryPoint;
 import com.maldongmu.api.global.session.SessionConstants;
 import com.maldongmu.api.member.domain.Member;
+import com.maldongmu.api.room.dto.UnreadCountResponse;
+import com.maldongmu.api.room.service.RoomUnreadService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +42,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -62,6 +66,12 @@ class ChatControllerTest {
 
     @MockitoBean
     private ChatService chatService;
+
+    @MockitoBean
+    private ChatReactionService chatReactionService;
+
+    @MockitoBean
+    private RoomUnreadService roomUnreadService;
 
     private CustomOAuth2User authenticatedUser;
 
@@ -93,7 +103,10 @@ class ChatControllerTest {
                 null,
                 "안녕하세요",
                 LocalDateTime.of(2026, 6, 13, 8, 45, 0),
-                "N"
+                "N",
+                0,
+                Collections.emptyList(),
+                null
         );
         when(chatService.getChatMessages(ROOM_ID, MEMBER_ID)).thenReturn(List.of(message));
 
@@ -109,7 +122,8 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.message").value("채팅 메시지 목록을 조회했습니다."))
                 .andExpect(jsonPath("$.data[0].messageId").value(10))
                 .andExpect(jsonPath("$.data[0].messageText").value("안녕하세요"))
-                .andExpect(jsonPath("$.data[0].isDeleted").value("N"));
+                .andExpect(jsonPath("$.data[0].isDeleted").value("N"))
+                .andExpect(jsonPath("$.data[0].unreadCount").value(0));
 
         verify(chatService).getChatMessages(ROOM_ID, MEMBER_ID);
     }
@@ -167,7 +181,10 @@ class ChatControllerTest {
                 null,
                 "새 메시지",
                 LocalDateTime.of(2026, 6, 13, 9, 0, 0),
-                "N"
+                "N",
+                0,
+                Collections.emptyList(),
+                null
         );
         when(chatService.sendChatMessage(eq(ROOM_ID), eq(MEMBER_ID), any(SendChatMessageRequest.class)))
                 .thenReturn(saved);
@@ -229,5 +246,44 @@ class ChatControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void markChatAsReadReturnsSuccess() throws Exception {
+        mockMvc.perform(put("/api/rooms/{roomId}/chats/read", ROOM_ID)
+                        .with(csrf())
+                        .with(authentication(new UsernamePasswordAuthenticationToken(
+                                authenticatedUser,
+                                null,
+                                authenticatedUser.getAuthorities()
+                        )))
+                        .sessionAttr(SessionConstants.LOGIN_MEMBER_ID, MEMBER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"lastReadChatId":10}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("채팅 읽음 상태를 저장했습니다."));
+
+        verify(chatService).markChatAsRead(eq(ROOM_ID), eq(MEMBER_ID), any());
+    }
+
+    @Test
+    void getUnreadChatCountReturnsSuccess() throws Exception {
+        when(roomUnreadService.getUnreadChatCount(ROOM_ID, MEMBER_ID)).thenReturn(3);
+
+        mockMvc.perform(get("/api/rooms/{roomId}/chats/unread-count", ROOM_ID)
+                        .with(authentication(new UsernamePasswordAuthenticationToken(
+                                authenticatedUser,
+                                null,
+                                authenticatedUser.getAuthorities()
+                        )))
+                        .sessionAttr(SessionConstants.LOGIN_MEMBER_ID, MEMBER_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.unreadCount").value(3));
+
+        verify(roomUnreadService).getUnreadChatCount(ROOM_ID, MEMBER_ID);
     }
 }

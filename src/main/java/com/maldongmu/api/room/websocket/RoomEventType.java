@@ -6,6 +6,7 @@ public enum RoomEventType {
     CHECK_IN_UPDATED,
     CHECK_IN_STATUS_UPDATED,
     AMEN_UPDATED,
+    CHAT_READ_UPDATED,
     ROOM_MEMBER_LEFT,
     ROOM_CLOSED
 }

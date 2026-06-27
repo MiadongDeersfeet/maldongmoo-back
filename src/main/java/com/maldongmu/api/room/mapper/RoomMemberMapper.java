@@ -29,6 +29,15 @@ public interface RoomMemberMapper {
     RoomMember findActiveByRoomIdAndMemberId(Long roomId, Long memberId);
 
     /**
+     * Finds a room member row regardless of active status.
+     *
+     * @param roomId room identifier (must not be null)
+     * @param memberId member identifier (must not be null)
+     * @return matching row excluding soft-deleted rows, or {@code null} if none exists
+     */
+    RoomMember findByRoomIdAndMemberId(Long roomId, Long memberId);
+
+    /**
      * Inserts a new room member. Only {@code roomId}, {@code memberId}, and {@code roomRole} are written.
      * {@code roomMemberId} is populated from Oracle Identity after insert.
      *
@@ -63,5 +72,19 @@ public interface RoomMemberMapper {
     int leaveRoomMember(
             @Param("roomId") Long roomId,
             @Param("memberId") Long memberId
+    );
+
+    /**
+     * Reactivates a previously left or removed room member.
+     *
+     * @param roomId room identifier (must not be null)
+     * @param memberId member identifier (must not be null)
+     * @param roomRole role to restore (must not be null)
+     * @return number of affected rows (expected {@code 1})
+     */
+    int reactivateRoomMember(
+            @Param("roomId") Long roomId,
+            @Param("memberId") Long memberId,
+            @Param("roomRole") String roomRole
     );
 }

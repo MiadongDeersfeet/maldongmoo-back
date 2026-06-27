@@ -16,5 +16,5 @@ public class VoiceUploadProperties {
 
     private String voiceDir = "./uploads/voices";
     private String voiceUrlPrefix = "/uploads/voice";
-    private DataSize maxVoiceFileSize = DataSize.ofMegabytes(20);
+    private DataSize maxVoiceFileSize = DataSize.ofMegabytes(25);
 }

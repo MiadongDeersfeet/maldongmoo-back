@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.chat.mapper.ChatReactionMapper">
+
+    <resultMap id="roomChatReactionResultMap" type="com.maldongmu.api.chat.domain.RoomChatReaction">
+        <id property="chatReactionId" column="CHAT_REACTION_ID"/>
+        <result property="chatId" column="CHAT_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="reactionType" column="REACTION_TYPE"/>
+        <result property="status" column="STATUS"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+        <result property="deletedAt" column="DELETED_AT"/>
+    </resultMap>
+
+    <select id="findByChatIdAndMemberId" resultMap="roomChatReactionResultMap">
+        SELECT CHAT_REACTION_ID,
+               CHAT_ID,
+               MEMBER_ID,
+               REACTION_TYPE,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_CHAT_REACTION
+         WHERE CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+    </select>
+
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="chatReactionId"
+            keyColumn="CHAT_REACTION_ID">
+        INSERT INTO TB_ROOM_CHAT_REACTION (
+            CHAT_ID,
+            MEMBER_ID,
+            REACTION_TYPE
+        ) VALUES (
+            #{chatId, jdbcType=NUMERIC},
+            #{memberId, jdbcType=NUMERIC},
+            #{reactionType, jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <update id="updateActiveReaction">
+        UPDATE TB_ROOM_CHAT_REACTION
+           SET REACTION_TYPE = #{reactionType, jdbcType=VARCHAR},
+               STATUS = 'Y',
+               UPDATED_AT = SYSDATE,
+               DELETED_AT = NULL
+         WHERE CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+    </update>
+
+    <update id="deactivate">
+        UPDATE TB_ROOM_CHAT_REACTION
+           SET STATUS = 'N',
+               UPDATED_AT = SYSDATE,
+               DELETED_AT = SYSDATE
+         WHERE CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+    </update>
+
+    <select id="findCountsByRoomId" resultType="com.maldongmu.api.chat.dto.ChatReactionAggregateRow">
+        SELECT r.CHAT_ID AS chatId,
+               r.REACTION_TYPE AS reactionType,
+               COUNT(*) AS count
+          FROM TB_ROOM_CHAT_REACTION r
+         INNER JOIN TB_ROOM_CHAT c
+            ON c.CHAT_ID = r.CHAT_ID
+         WHERE c.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND c.STATUS = 'Y'
+           AND c.DELETED_AT IS NULL
+           AND r.STATUS = 'Y'
+           AND r.DELETED_AT IS NULL
+         GROUP BY r.CHAT_ID, r.REACTION_TYPE
+         ORDER BY r.CHAT_ID ASC, r.REACTION_TYPE ASC
+    </select>
+
+    <select id="findMineByRoomId" resultType="com.maldongmu.api.chat.dto.ChatReactionMineRow">
+        SELECT r.CHAT_ID AS chatId,
+               r.REACTION_TYPE AS reactionType
+          FROM TB_ROOM_CHAT_REACTION r
+         INNER JOIN TB_ROOM_CHAT c
+            ON c.CHAT_ID = r.CHAT_ID
+         WHERE c.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND c.STATUS = 'Y'
+           AND c.DELETED_AT IS NULL
+           AND r.MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND r.STATUS = 'Y'
+           AND r.DELETED_AT IS NULL
+    </select>
+
+    <select id="findCountsByChatId" resultType="com.maldongmu.api.chat.dto.ChatReactionAggregateRow">
+        SELECT CHAT_ID AS chatId,
+               REACTION_TYPE AS reactionType,
+               COUNT(*) AS count
+          FROM TB_ROOM_CHAT_REACTION
+         WHERE CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+         GROUP BY CHAT_ID, REACTION_TYPE
+         ORDER BY REACTION_TYPE ASC
+    </select>
+
+    <select id="findMineByChatId" resultType="string">
+        SELECT REACTION_TYPE
+          FROM TB_ROOM_CHAT_REACTION
+         WHERE CHAT_ID = #{chatId, jdbcType=NUMERIC}
+           AND MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </select>
+
+</mapper>

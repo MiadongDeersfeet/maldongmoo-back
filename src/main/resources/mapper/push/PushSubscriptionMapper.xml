@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.push.mapper.PushSubscriptionMapper">
+
+    <resultMap id="pushSubscriptionResultMap" type="com.maldongmu.api.push.domain.PushSubscription">
+        <id property="pushSubscriptionId" column="PUSH_SUBSCRIPTION_ID"/>
+        <result property="memberId" column="MEMBER_ID"/>
+        <result property="endpoint" column="ENDPOINT"/>
+        <result property="p256dhKey" column="P256DH_KEY"/>
+        <result property="authKey" column="AUTH_KEY"/>
+        <result property="userAgent" column="USER_AGENT"/>
+        <result property="createdAt" column="CREATED_AT"/>
+        <result property="updatedAt" column="UPDATED_AT"/>
+    </resultMap>
+
+    <select id="findByMemberId" resultMap="pushSubscriptionResultMap">
+        SELECT PUSH_SUBSCRIPTION_ID,
+               MEMBER_ID,
+               ENDPOINT,
+               P256DH_KEY,
+               AUTH_KEY,
+               USER_AGENT,
+               CREATED_AT,
+               UPDATED_AT
+          FROM TB_PUSH_SUBSCRIPTION
+         WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <insert id="upsert">
+        MERGE INTO TB_PUSH_SUBSCRIPTION target
+        USING (
+            SELECT #{memberId, jdbcType=NUMERIC} AS MEMBER_ID,
+                   #{endpoint, jdbcType=VARCHAR} AS ENDPOINT,
+                   #{p256dhKey, jdbcType=VARCHAR} AS P256DH_KEY,
+                   #{authKey, jdbcType=VARCHAR} AS AUTH_KEY,
+                   #{userAgent, jdbcType=VARCHAR} AS USER_AGENT
+              FROM DUAL
+        ) source
+        ON (target.ENDPOINT = source.ENDPOINT)
+        WHEN MATCHED THEN
+            UPDATE SET target.MEMBER_ID = source.MEMBER_ID,
+                       target.P256DH_KEY = source.P256DH_KEY,
+                       target.AUTH_KEY = source.AUTH_KEY,
+                       target.USER_AGENT = source.USER_AGENT,
+                       target.UPDATED_AT = SYSDATE
+        WHEN NOT MATCHED THEN
+            INSERT (MEMBER_ID, ENDPOINT, P256DH_KEY, AUTH_KEY, USER_AGENT)
+            VALUES (source.MEMBER_ID, source.ENDPOINT, source.P256DH_KEY, source.AUTH_KEY, source.USER_AGENT)
+    </insert>
+
+    <delete id="deleteByMemberIdAndEndpoint">
+        DELETE FROM TB_PUSH_SUBSCRIPTION
+         WHERE MEMBER_ID = #{memberId}
+           AND ENDPOINT = #{endpoint}
+    </delete>
+
+    <delete id="deleteById">
+        DELETE FROM TB_PUSH_SUBSCRIPTION
+         WHERE PUSH_SUBSCRIPTION_ID = #{pushSubscriptionId}
+    </delete>
+
+</mapper>

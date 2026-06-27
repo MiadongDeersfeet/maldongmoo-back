@@ -65,6 +65,9 @@ class RoomServiceTest {
     @Mock
     private RoomEventPublisher roomEventPublisher;
 
+    @Mock
+    private RoomUnreadService roomUnreadService;
+
     @InjectMocks
     private RoomService roomService;
 
@@ -137,9 +140,10 @@ class RoomServiceTest {
     void getMyRoomsReturnsMapperResults() {
         LocalDateTime joinedAt = LocalDateTime.of(2026, 6, 21, 1, 0, 0);
         MyRoomResponse room = new MyRoomResponse(
-                33L, ROOM_NAME, LEADER_ID, 10, 1, "LEADER", joinedAt, INVITE_CODE
+                33L, ROOM_NAME, LEADER_ID, 10, 1, "LEADER", joinedAt, INVITE_CODE, 0, 0, false
         );
         when(roomMapper.findMyActiveRooms(LEADER_ID)).thenReturn(List.of(room));
+        when(roomUnreadService.enrichMyRooms(List.of(room), LEADER_ID)).thenReturn(List.of(room));
 
         List<MyRoomResponse> rooms = roomService.getMyRooms(LEADER_ID);
 
@@ -427,6 +431,36 @@ class RoomServiceTest {
         verify(roomMemberMapper).insert(roomMemberCaptor.capture());
         assertEquals("MEMBER", roomMemberCaptor.getValue().getRoomRole());
         assertEquals(JOINER_ID, roomMemberCaptor.getValue().getMemberId());
+        verify(roomInviteMapper).increaseUseCount(INVITE_ID);
+    }
+
+    @Test
+    void joinRoomReactivatesInactiveMemberInsteadOfInserting() {
+        RoomInvite roomInvite = stubActiveInvite();
+        Room room = stubActiveRoom();
+        RoomMember inactiveMember = new RoomMember();
+        inactiveMember.setRoomMemberId(500L);
+        inactiveMember.setRoomId(ROOM_ID);
+        inactiveMember.setMemberId(JOINER_ID);
+        inactiveMember.setRoomRole("MEMBER");
+        inactiveMember.setStatus("N");
+
+        when(roomInviteMapper.findActiveByInviteCode(INVITE_CODE)).thenReturn(roomInvite);
+        when(roomMapper.findById(ROOM_ID)).thenReturn(room);
+        when(roomMemberMapper.findActiveByRoomIdAndMemberId(ROOM_ID, JOINER_ID)).thenReturn(null);
+        when(roomMemberMapper.countActiveMembersByRoomId(ROOM_ID)).thenReturn(1);
+        when(roomMemberMapper.findByRoomIdAndMemberId(ROOM_ID, JOINER_ID)).thenReturn(inactiveMember);
+        when(roomMemberMapper.reactivateRoomMember(ROOM_ID, JOINER_ID, "MEMBER")).thenReturn(1);
+        when(roomInviteMapper.increaseUseCount(INVITE_ID)).thenReturn(1);
+
+        JoinRoomResponse response = roomService.joinRoom(JOINER_ID, INVITE_CODE);
+
+        assertEquals(ROOM_ID, response.roomId());
+        assertEquals("MEMBER", response.myRole());
+        assertEquals(2, response.memberCount());
+
+        verify(roomMemberMapper).reactivateRoomMember(ROOM_ID, JOINER_ID, "MEMBER");
+        verify(roomMemberMapper, never()).insert(any(RoomMember.class));
         verify(roomInviteMapper).increaseUseCount(INVITE_ID);
     }
 

@@ -16,6 +16,9 @@ public record MyRoomResponse(
         String myRole,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
         LocalDateTime joinedAt,
-        String inviteCode
+        String inviteCode,
+        Integer unreadChatCount,
+        Integer unreadCheckInCount,
+        Boolean hasNewActivity
 ) {
 }

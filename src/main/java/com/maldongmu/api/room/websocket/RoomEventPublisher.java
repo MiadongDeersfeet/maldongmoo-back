@@ -30,6 +30,10 @@ public class RoomEventPublisher {
         publish(RoomEventMessage.of(RoomEventType.AMEN_UPDATED, roomId, null, checkInId, memberId));
     }
 
+    public void publishChatReadUpdated(Long roomId, Long memberId) {
+        publish(RoomEventMessage.of(RoomEventType.CHAT_READ_UPDATED, roomId, null, null, memberId));
+    }
+
     public void publishRoomMemberLeft(Long roomId, Long memberId) {
         publish(RoomEventMessage.of(RoomEventType.ROOM_MEMBER_LEFT, roomId, null, null, memberId));
     }

@@ -2,6 +2,7 @@ package com.maldongmu.api.recitation.service;
 
 import com.maldongmu.api.global.exception.BusinessException;
 import com.maldongmu.api.global.exception.ErrorCode;
+import com.maldongmu.api.push.service.PushNotificationService;
 import com.maldongmu.api.recitation.domain.RecitationAmen;
 import com.maldongmu.api.recitation.dto.AmenResponse;
 import com.maldongmu.api.recitation.dto.CheckInTarget;
@@ -27,6 +28,7 @@ public class RecitationAmenService {
     private final RoomMapper roomMapper;
     private final RoomMemberMapper roomMemberMapper;
     private final RoomEventPublisher roomEventPublisher;
+    private final PushNotificationService pushNotificationService;
 
     @Transactional
     public AmenResponse addAmen(Long checkInId, Long loginMemberId) {
@@ -34,14 +36,21 @@ public class RecitationAmenService {
         CheckInTarget target = requireActiveCheckInTarget(checkInId);
         validateActiveRoomMember(target.roomId(), loginMemberId);
 
+        boolean newlyAdded = false;
         RecitationAmen existingAmen = recitationAmenMapper.findByCheckInIdAndMemberId(checkInId, loginMemberId);
         if (existingAmen == null) {
             recitationAmenMapper.insert(checkInId, loginMemberId);
+            newlyAdded = true;
         } else if (STATUS_INACTIVE.equals(existingAmen.getStatus())) {
             recitationAmenMapper.activate(checkInId, loginMemberId);
+            newlyAdded = true;
         }
 
-        return buildAmenResponse(checkInId, loginMemberId, target.roomId());
+        AmenResponse response = buildAmenResponse(checkInId, loginMemberId, target.roomId());
+        if (newlyAdded) {
+            pushNotificationService.sendAmenPush(target.roomId(), target.memberId(), loginMemberId);
+        }
+        return response;
     }
 
     @Transactional

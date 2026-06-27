@@ -32,6 +32,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
+    implementation 'nl.martijndwars:web-push:5.1.1'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+
     implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.5'
 
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11'

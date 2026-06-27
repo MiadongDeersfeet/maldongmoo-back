@@ -16,6 +16,14 @@ public interface MemberMapper {
     Member findByKakaoId(String kakaoId);
 
     /**
+     * Finds a member by primary key.
+     *
+     * @param memberId member id
+     * @return matching member, or {@code null} if none exists
+     */
+    Member findById(Long memberId);
+
+    /**
      * Inserts a new member. Only {@code kakaoId}, {@code memberName}, and {@code profileImageUrl} are written.
      * {@code memberId} is populated from Oracle Identity after insert.
      *

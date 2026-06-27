@@ -1,33 +1,16 @@
-spring:
-  application:
-    name: maldongmu-api
+# Common settings for all profiles (no secrets).
+# Profile-specific values (DB, OAuth, CORS, etc.) live in application-{profile}.yml or env vars.
 
+spring:
+  datasource:
+    hikari:
+      # Keep Oracle SYSDATE in UTC so storage matches AppDateTimeSupport.STORAGE_ZONE.
+      connection-init-sql: ALTER SESSION SET TIME_ZONE = 'UTC'
   servlet:
     multipart:
-      max-file-size: ${app.upload.max-voice-file-size:20MB}
-      max-request-size: ${app.upload.max-voice-file-size:20MB}
-
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
-
-  session:
-    store-type: jdbc
-    jdbc:
-      initialize-schema: never
-
-  jackson:
-    serialization:
-      write-dates-as-timestamps: false
-
-server:
-  servlet:
-    session:
-      cookie:
-        name: MALDONGMU_SESSION
-        http-only: true
-        path: /
-        same-site: lax
-        secure: ${SESSION_COOKIE_SECURE:false}
+      # Slightly above app.upload.max-voice-file-size for multipart boundary/header overhead.
+      max-file-size: 30MB
+      max-request-size: 30MB
 
 mybatis:
   mapper-locations: classpath:/mapper/**/*.xml
@@ -36,17 +19,10 @@ mybatis:
     map-underscore-to-camel-case: true
 
 app:
-  cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
-  frontend:
-    success-redirect-url: ${FRONTEND_SUCCESS_REDIRECT_URL:http://localhost:5173/home}
-    failure-redirect-url: ${FRONTEND_FAILURE_REDIRECT_URL:http://localhost:5173/login}
   upload:
-    # Physical storage path (profile-specific). URL path for playback is voice-url-prefix.
-    voice-dir: ./uploads/voices
-    voice-url-prefix: /uploads/voice
-    max-voice-file-size: 20MB
-
-# Kakao OAuth2 client registration: application-local.yml / application-prod.yml only.
-# Local secrets: optional application-local-secret.yml (see application-local-secret.example.yml).
-# Production: environment variables only (KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET).
+    max-voice-file-size: 25MB
+  push:
+    enabled: ${PUSH_ENABLED:true}
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:dev@maldongmoo.local}

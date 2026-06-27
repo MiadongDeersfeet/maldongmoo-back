@@ -50,6 +50,23 @@
            AND STATUS = 'Y'
     </select>
 
+    <select id="findByRoomIdAndMemberId" resultMap="roomMemberResultMap">
+        SELECT ROOM_MEMBER_ID,
+               ROOM_ID,
+               MEMBER_ID,
+               ROOM_ROLE,
+               STATUS,
+               JOINED_AT,
+               LEFT_AT,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_ROOM_MEMBER
+         WHERE ROOM_ID = #{roomId}
+           AND MEMBER_ID = #{memberId}
+           AND DELETED_AT IS NULL
+    </select>
+
     <insert id="insert"
             useGeneratedKeys="true"
             keyProperty="roomMemberId"
@@ -103,6 +120,19 @@
          WHERE ROOM_ID = #{roomId}
            AND MEMBER_ID = #{memberId}
            AND STATUS = 'Y'
+           AND DELETED_AT IS NULL
+    </update>
+
+    <update id="reactivateRoomMember">
+        UPDATE TB_ROOM_MEMBER
+           SET STATUS = 'Y',
+               ROOM_ROLE = #{roomRole, jdbcType=VARCHAR},
+               LEFT_AT = NULL,
+               JOINED_AT = SYSDATE,
+               UPDATED_AT = SYSDATE
+         WHERE ROOM_ID = #{roomId}
+           AND MEMBER_ID = #{memberId}
+           AND STATUS = 'N'
            AND DELETED_AT IS NULL
     </update>
 

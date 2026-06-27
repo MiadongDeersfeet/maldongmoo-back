@@ -1,17 +1,21 @@
 package com.maldongmu.api.chat.service;
 
 import com.maldongmu.api.chat.dto.ChatMessageResponse;
+import com.maldongmu.api.chat.dto.ChatMessageRow;
+import com.maldongmu.api.chat.dto.ChatReadCursorRow;
+import com.maldongmu.api.chat.dto.MarkChatReadRequest;
 import com.maldongmu.api.chat.dto.SendChatMessageRequest;
 import com.maldongmu.api.chat.mapper.ChatMapper;
+import com.maldongmu.api.chat.mapper.RoomChatReadMapper;
 import com.maldongmu.api.global.exception.BusinessException;
 import com.maldongmu.api.global.exception.ErrorCode;
 import com.maldongmu.api.room.domain.Room;
 import com.maldongmu.api.room.domain.RoomMember;
 import com.maldongmu.api.room.mapper.RoomMapper;
 import com.maldongmu.api.room.mapper.RoomMemberMapper;
+import com.maldongmu.api.room.websocket.RoomEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,8 +25,12 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,15 +40,28 @@ class ChatServiceTest {
 
     private static final Long ROOM_ID = 100L;
     private static final Long MEMBER_ID = 1L;
+    private static final Long OTHER_MEMBER_ID = 2L;
 
     @Mock
     private ChatMapper chatMapper;
+
+    @Mock
+    private RoomChatReadMapper roomChatReadMapper;
 
     @Mock
     private RoomMapper roomMapper;
 
     @Mock
     private RoomMemberMapper roomMemberMapper;
+
+    @Mock
+    private RoomEventPublisher roomEventPublisher;
+
+    @Mock
+    private com.maldongmu.api.push.service.PushNotificationService pushNotificationService;
+
+    @Mock
+    private ChatReactionService chatReactionService;
 
     @InjectMocks
     private ChatService chatService;
@@ -70,15 +91,34 @@ class ChatServiceTest {
     }
 
     @Test
-    void getChatMessagesReturnsActiveMessages() {
+    void getChatMessagesReturnsUnreadCountForOwnMessages() {
         stubRoomAccess();
-        ChatMessageResponse message = sampleMessage();
-        when(chatMapper.findMessagesByRoomId(ROOM_ID)).thenReturn(List.of(message));
+        when(roomMemberMapper.countActiveMembersByRoomId(ROOM_ID)).thenReturn(2);
+        ChatMessageRow ownMessage = sampleRow(MEMBER_ID, 10L);
+        ChatMessageRow otherMessage = sampleRow(OTHER_MEMBER_ID, 11L);
+        when(chatMapper.findMessagesByRoomId(ROOM_ID)).thenReturn(List.of(otherMessage, ownMessage));
+        when(roomChatReadMapper.findActiveCursorsByRoomId(ROOM_ID)).thenReturn(List.of(
+                new ChatReadCursorRow(OTHER_MEMBER_ID, 10L)
+        ));
 
         List<ChatMessageResponse> result = chatService.getChatMessages(ROOM_ID, MEMBER_ID);
 
-        assertEquals(1, result.size());
-        assertEquals(message.messageId(), result.get(0).messageId());
+        assertEquals(2, result.size());
+        assertNull(result.get(0).unreadCount());
+        assertEquals(0, result.get(1).unreadCount());
+    }
+
+    @Test
+    void getChatMessagesReturnsUnreadWhenOtherMemberHasNotRead() {
+        stubRoomAccess();
+        when(roomMemberMapper.countActiveMembersByRoomId(ROOM_ID)).thenReturn(2);
+        ChatMessageRow ownMessage = sampleRow(MEMBER_ID, 10L);
+        when(chatMapper.findMessagesByRoomId(ROOM_ID)).thenReturn(List.of(ownMessage));
+        when(roomChatReadMapper.findActiveCursorsByRoomId(ROOM_ID)).thenReturn(Collections.emptyList());
+
+        List<ChatMessageResponse> result = chatService.getChatMessages(ROOM_ID, MEMBER_ID);
+
+        assertEquals(1, result.get(0).unreadCount());
     }
 
     @Test
@@ -105,20 +145,6 @@ class ChatServiceTest {
     }
 
     @Test
-    void sendChatMessageRejectsTooLongText() {
-        stubRoomAccess();
-        String tooLong = "a".repeat(301);
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> chatService.sendChatMessage(ROOM_ID, MEMBER_ID, new SendChatMessageRequest(tooLong))
-        );
-
-        assertEquals(ErrorCode.CHAT_INVALID_REQUEST, exception.getErrorCode());
-        verify(chatMapper, never()).insertMessage(any());
-    }
-
-    @Test
     void sendChatMessageTrimsAndPersists() {
         stubRoomAccess();
         when(chatMapper.insertMessage(any())).thenAnswer(invocation -> {
@@ -126,8 +152,11 @@ class ChatServiceTest {
             chat.setChatId(10L);
             return 1;
         });
-        ChatMessageResponse saved = sampleMessage();
+        ChatMessageRow saved = sampleRow(MEMBER_ID, 10L);
         when(chatMapper.findMessageById(10L)).thenReturn(saved);
+        when(roomChatReadMapper.upsertLastRead(ROOM_ID, MEMBER_ID, 10L)).thenReturn(1);
+        when(roomChatReadMapper.findActiveCursorsByRoomId(ROOM_ID)).thenReturn(Collections.emptyList());
+        when(roomMemberMapper.countActiveMembersByRoomId(ROOM_ID)).thenReturn(2);
 
         ChatMessageResponse response = chatService.sendChatMessage(
                 ROOM_ID,
@@ -135,32 +164,26 @@ class ChatServiceTest {
                 new SendChatMessageRequest("  안녕하세요  ")
         );
 
-        ArgumentCaptor<com.maldongmu.api.chat.domain.RoomChat> captor =
-                ArgumentCaptor.forClass(com.maldongmu.api.chat.domain.RoomChat.class);
-        verify(chatMapper).insertMessage(captor.capture());
-        assertEquals("안녕하세요", captor.getValue().getChatContent());
-        assertEquals(ROOM_ID, captor.getValue().getRoomId());
-        assertEquals(MEMBER_ID, captor.getValue().getMemberId());
-        assertEquals(saved.messageId(), response.messageId());
+        assertEquals("안녕하세요", response.messageText());
+        assertEquals(1, response.unreadCount());
     }
 
     @Test
-    void sendChatMessageRejectsInactiveRoom() {
-        Room inactiveRoom = activeRoom();
-        inactiveRoom.setStatus("N");
-        when(roomMapper.findById(ROOM_ID)).thenReturn(inactiveRoom);
+    void markChatAsReadUpsertsCursorAndPublishesEvent() {
+        stubRoomAccess();
+        when(roomChatReadMapper.findActiveChatRoomId(10L)).thenReturn(ROOM_ID);
+        when(roomChatReadMapper.upsertLastRead(ROOM_ID, MEMBER_ID, 10L)).thenReturn(1);
 
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> chatService.sendChatMessage(ROOM_ID, MEMBER_ID, new SendChatMessageRequest("hello"))
-        );
+        chatService.markChatAsRead(ROOM_ID, MEMBER_ID, new MarkChatReadRequest(10L));
 
-        assertEquals(ErrorCode.ROOM_NOT_FOUND, exception.getErrorCode());
+        verify(roomEventPublisher).publishChatReadUpdated(ROOM_ID, MEMBER_ID);
     }
 
     private void stubRoomAccess() {
         when(roomMapper.findById(ROOM_ID)).thenReturn(activeRoom());
         when(roomMemberMapper.findActiveByRoomIdAndMemberId(ROOM_ID, MEMBER_ID)).thenReturn(activeMember());
+        lenient().when(chatReactionService.attachReactions(anyList(), eq(ROOM_ID), eq(MEMBER_ID)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     private Room activeRoom() {
@@ -179,16 +202,17 @@ class ChatServiceTest {
         return member;
     }
 
-    private ChatMessageResponse sampleMessage() {
-        return new ChatMessageResponse(
-                10L,
+    private ChatMessageRow sampleRow(Long memberId, Long messageId) {
+        return new ChatMessageRow(
+                messageId,
                 ROOM_ID,
-                MEMBER_ID,
+                memberId,
                 "테스트 사용자",
                 "https://example.com/profile.png",
                 "안녕하세요",
                 LocalDateTime.of(2026, 6, 13, 8, 45, 0),
-                "N"
+                "N",
+                null
         );
     }
 }

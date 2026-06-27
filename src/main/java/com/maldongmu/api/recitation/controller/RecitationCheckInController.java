@@ -8,9 +8,12 @@ import com.maldongmu.api.global.session.SessionConstants;
 import com.maldongmu.api.recitation.dto.CheckInFeedResponse;
 import com.maldongmu.api.recitation.dto.CounterCheckInRequest;
 import com.maldongmu.api.recitation.dto.CounterCheckInResponse;
+import com.maldongmu.api.recitation.dto.MarkCheckInReadRequest;
 import com.maldongmu.api.recitation.dto.TodayCheckInResponse;
 import com.maldongmu.api.recitation.dto.VoiceCheckInResponse;
 import com.maldongmu.api.recitation.service.RecitationCheckInService;
+import com.maldongmu.api.room.dto.UnreadCountResponse;
+import com.maldongmu.api.room.service.RoomUnreadService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -19,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,6 +38,7 @@ import java.util.List;
 public class RecitationCheckInController {
 
     private final RecitationCheckInService recitationCheckInService;
+    private final RoomUnreadService roomUnreadService;
 
     @GetMapping
     public ApiResponse<List<CheckInFeedResponse>> getCheckInFeed(
@@ -80,6 +85,29 @@ public class RecitationCheckInController {
         Long memberId = resolveLoggedInMemberId(authentication, session);
         VoiceCheckInResponse response = recitationCheckInService.createVoiceCheckIn(roomId, memberId, voiceFile);
         return ApiResponse.success("음성 인증을 완료했습니다.", response);
+    }
+
+    @GetMapping("/unread-count")
+    public ApiResponse<UnreadCountResponse> getUnreadCheckInCount(
+            @PathVariable Long roomId,
+            Authentication authentication,
+            HttpSession session
+    ) {
+        Long memberId = resolveLoggedInMemberId(authentication, session);
+        int unreadCount = roomUnreadService.getUnreadCheckInCount(roomId, memberId);
+        return ApiResponse.success("인증 미읽음 개수를 조회했습니다.", new UnreadCountResponse(unreadCount));
+    }
+
+    @PutMapping("/read")
+    public ApiResponse<Void> markCheckInAsRead(
+            @PathVariable Long roomId,
+            Authentication authentication,
+            HttpSession session,
+            @RequestBody MarkCheckInReadRequest request
+    ) {
+        Long memberId = resolveLoggedInMemberId(authentication, session);
+        recitationCheckInService.markCheckInAsRead(roomId, memberId, request);
+        return ApiResponse.success("인증 읽음 상태를 저장했습니다.", null);
     }
 
     private Long resolveLoggedInMemberId(Authentication authentication, HttpSession session) {

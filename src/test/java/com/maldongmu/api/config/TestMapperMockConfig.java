@@ -1,10 +1,12 @@
 package com.maldongmu.api.config;
 
 import com.maldongmu.api.chat.mapper.ChatMapper;
+import com.maldongmu.api.chat.mapper.RoomChatReadMapper;
 import com.maldongmu.api.recitation.mapper.RecitationAmenMapper;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInDetailMapper;
 import com.maldongmu.api.recitation.mapper.RecitationCheckInMapper;
 import com.maldongmu.api.recitation.mapper.RecitationSectionMapper;
+import com.maldongmu.api.recitation.mapper.RoomCheckInReadMapper;
 import com.maldongmu.api.room.mapper.RoomInviteMapper;
 import com.maldongmu.api.room.mapper.RoomMapper;
 import com.maldongmu.api.room.mapper.RoomMemberMapper;
@@ -59,5 +61,15 @@ public class TestMapperMockConfig {
     @Bean
     ChatMapper chatMapper() {
         return Mockito.mock(ChatMapper.class);
+    }
+
+    @Bean
+    RoomChatReadMapper roomChatReadMapper() {
+        return Mockito.mock(RoomChatReadMapper.class);
+    }
+
+    @Bean
+    RoomCheckInReadMapper roomCheckInReadMapper() {
+        return Mockito.mock(RoomCheckInReadMapper.class);
     }
 }

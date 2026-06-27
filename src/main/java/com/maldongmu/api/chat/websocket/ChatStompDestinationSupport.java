@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class ChatStompDestinationSupport {
 
     private static final Pattern TOPIC_ROOM_CHANNEL =
-            Pattern.compile("^/topic/rooms/(\\d+)/(chat|events)$");
+            Pattern.compile("^/topic/rooms/(\\d+)/(chat|chat-reactions|events)$");
 
     private static final Pattern APP_ROOM_CHAT =
             Pattern.compile("^/app/rooms/(\\d+)/chat$");
@@ -41,5 +41,9 @@ public final class ChatStompDestinationSupport {
 
     public static String topicDestination(Long roomId) {
         return "/topic/rooms/" + roomId + "/chat";
+    }
+
+    public static String reactionsTopicDestination(Long roomId) {
+        return "/topic/rooms/" + roomId + "/chat-reactions";
     }
 }

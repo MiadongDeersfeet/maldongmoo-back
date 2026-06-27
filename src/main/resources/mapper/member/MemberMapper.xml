@@ -31,6 +31,20 @@
          WHERE KAKAO_ID = #{kakaoId}
     </select>
 
+    <select id="findById" resultMap="memberResultMap">
+        SELECT MEMBER_ID,
+               KAKAO_ID,
+               MEMBER_NAME,
+               PROFILE_IMAGE_URL,
+               ROLE,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT,
+               DELETED_AT
+          FROM TB_MEMBER
+         WHERE MEMBER_ID = #{memberId}
+    </select>
+
     <insert id="insert"
             useGeneratedKeys="true"
             keyProperty="memberId"

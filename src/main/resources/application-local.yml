@@ -38,7 +38,10 @@ app:
   upload:
     voice-dir: ./uploads/voices
     voice-url-prefix: /uploads/voice
-    max-voice-file-size: 20MB
+  dev-test-login:
+    enabled: true
+    account-a-kakao-id: local-test-a
+    account-b-kakao-id: local-test-b
 
 ---
 # Loaded after the document above so secret values override env-var placeholders when present.

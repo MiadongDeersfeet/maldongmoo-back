@@ -10,7 +10,8 @@ import org.springframework.context.annotation.Profile;
         "com.maldongmu.api.member.mapper",
         "com.maldongmu.api.room.mapper",
         "com.maldongmu.api.recitation.mapper",
-        "com.maldongmu.api.chat.mapper"
+        "com.maldongmu.api.chat.mapper",
+        "com.maldongmu.api.push.mapper"
 })
 public class MybatisMapperConfig {
 }

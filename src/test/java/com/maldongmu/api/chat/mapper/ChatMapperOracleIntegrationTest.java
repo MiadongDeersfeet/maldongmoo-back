@@ -1,7 +1,7 @@
 package com.maldongmu.api.chat.mapper;
 
 import com.maldongmu.api.chat.domain.RoomChat;
-import com.maldongmu.api.chat.dto.ChatMessageResponse;
+import com.maldongmu.api.chat.dto.ChatMessageRow;
 import com.maldongmu.api.member.domain.Member;
 import com.maldongmu.api.member.mapper.MemberMapper;
 import com.maldongmu.api.room.domain.Room;
@@ -54,7 +54,7 @@ class ChatMapperOracleIntegrationTest {
         assertEquals(1, chatMapper.insertMessage(roomChat));
         assertNotNull(roomChat.getChatId());
 
-        ChatMessageResponse saved = chatMapper.findMessageById(roomChat.getChatId());
+        ChatMessageRow saved = chatMapper.findMessageById(roomChat.getChatId());
         assertNotNull(saved);
         assertEquals(roomChat.getChatId(), saved.messageId());
         assertEquals(room.getRoomId(), saved.roomId());
@@ -62,7 +62,7 @@ class ChatMapperOracleIntegrationTest {
         assertEquals("integration chat message", saved.messageText());
         assertEquals("N", saved.isDeleted());
 
-        List<ChatMessageResponse> messages = chatMapper.findMessagesByRoomId(room.getRoomId());
+        List<ChatMessageRow> messages = chatMapper.findMessagesByRoomId(room.getRoomId());
         assertTrue(messages.stream().anyMatch(message -> roomChat.getChatId().equals(message.messageId())));
     }
 

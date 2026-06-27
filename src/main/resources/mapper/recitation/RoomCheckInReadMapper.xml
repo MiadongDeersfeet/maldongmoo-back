@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.maldongmu.api.recitation.mapper.RoomCheckInReadMapper">
+
+    <select id="countUnreadDetailsForMember" resultType="int">
+        SELECT COUNT(*)
+          FROM TB_RECITATION_CHECK_IN_DETAIL d
+         INNER JOIN TB_RECITATION_CHECK_IN ci
+            ON d.CHECK_IN_ID = ci.CHECK_IN_ID
+         WHERE ci.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+           AND ci.MEMBER_ID != #{memberId, jdbcType=NUMERIC}
+           AND ci.STATUS = 'Y'
+           AND ci.DELETED_AT IS NULL
+           AND d.STATUS = 'Y'
+           AND d.DELETED_AT IS NULL
+           AND d.CHECK_IN_DETAIL_ID > NVL((
+               SELECT r.LAST_READ_CHECK_IN_DETAIL_ID
+                 FROM TB_ROOM_CHECK_IN_READ r
+                WHERE r.ROOM_ID = #{roomId, jdbcType=NUMERIC}
+                  AND r.MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+           ), 0)
+    </select>
+
+    <select id="findActiveDetailRoomId" resultType="java.lang.Long">
+        SELECT ci.ROOM_ID
+          FROM TB_RECITATION_CHECK_IN_DETAIL d
+         INNER JOIN TB_RECITATION_CHECK_IN ci
+            ON d.CHECK_IN_ID = ci.CHECK_IN_ID
+         WHERE d.CHECK_IN_DETAIL_ID = #{checkInDetailId, jdbcType=NUMERIC}
+           AND d.STATUS = 'Y'
+           AND d.DELETED_AT IS NULL
+           AND ci.STATUS = 'Y'
+           AND ci.DELETED_AT IS NULL
+    </select>
+
+    <update id="upsertLastRead">
+        MERGE INTO TB_ROOM_CHECK_IN_READ target
+        USING (
+            SELECT #{roomId, jdbcType=NUMERIC} AS ROOM_ID,
+                   #{memberId, jdbcType=NUMERIC} AS MEMBER_ID,
+                   #{lastReadCheckInDetailId, jdbcType=NUMERIC} AS LAST_READ_CHECK_IN_DETAIL_ID
+              FROM DUAL
+        ) source
+        ON (
+            target.ROOM_ID = source.ROOM_ID
+            AND target.MEMBER_ID = source.MEMBER_ID
+        )
+        WHEN MATCHED THEN
+            UPDATE SET target.LAST_READ_CHECK_IN_DETAIL_ID = GREATEST(
+                           target.LAST_READ_CHECK_IN_DETAIL_ID,
+                           source.LAST_READ_CHECK_IN_DETAIL_ID
+                       ),
+                       target.UPDATED_AT = SYSDATE
+        WHEN NOT MATCHED THEN
+            INSERT (ROOM_ID, MEMBER_ID, LAST_READ_CHECK_IN_DETAIL_ID, UPDATED_AT)
+            VALUES (source.ROOM_ID, source.MEMBER_ID, source.LAST_READ_CHECK_IN_DETAIL_ID, SYSDATE)
+    </update>
+
+</mapper>
